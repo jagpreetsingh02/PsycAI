@@ -1,0 +1,69 @@
+"""Runtime configuration for the PsycAI backend.
+
+Everything the app needs to boot: where the artifacts live, which torch device
+to use, and the CORS origins for the Vite dev server. Secrets come from `.env`
+(see `.env.example`); nothing here embeds a model parameter — those are read
+from the `*_meta.json` files at load time.
+"""
+
+from __future__ import annotations
+
+import os
+from pathlib import Path
+
+from dotenv import load_dotenv
+
+# backend/app/config.py -> backend/
+BACKEND_DIR = Path(__file__).resolve().parent.parent
+
+load_dotenv(BACKEND_DIR / ".env")
+
+# The backend reads only from its own copy of the artifacts. It never imports
+# from, or reads out of, `ml/` — see CLAUDE.md "Conventions".
+ARTIFACTS_DIR = Path(os.getenv("PSYCAI_ARTIFACTS_DIR", BACKEND_DIR / "artifacts"))
+
+# Device is resolved cuda -> mps -> cpu, but the backend *defaults* to cpu.
+# Set PSYCAI_DEVICE=auto to opt into accelerator selection.
+DEVICE_PREFERENCE = os.getenv("PSYCAI_DEVICE", "cpu")
+
+GROQ_API_KEY = os.getenv("GROQ_API_KEY", "")
+GROQ_MODEL = os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile")
+
+CORS_ORIGINS = [
+    o.strip()
+    for o in os.getenv(
+        "PSYCAI_CORS_ORIGINS",
+        "http://localhost:5173,http://127.0.0.1:5173",
+    ).split(",")
+    if o.strip()
+]
+
+API_TITLE = "PsycAI API"
+API_VERSION = "0.1.0"
+API_DESCRIPTION = (
+    "Explainable multimodal mental-health **screening support**. "
+    "Every response is decision-support evidence, not a diagnosis."
+)
+
+# Repeated verbatim in responses so no consumer can mistake the output for a
+# clinical result.
+DISCLAIMER = (
+    "Screening support only — not a medical diagnosis. "
+    "Results are decision-support evidence for a qualified professional."
+)
+
+
+def resolve_device() -> str:
+    """Resolve the torch device string, honouring PSYCAI_DEVICE."""
+    pref = DEVICE_PREFERENCE.lower()
+    if pref != "auto":
+        return pref
+
+    import torch
+
+    if torch.cuda.is_available():
+        return "cuda"
+    mps = getattr(torch.backends, "mps", None)
+    if mps is not None and mps.is_available():
+        return "mps"
+    return "cpu"

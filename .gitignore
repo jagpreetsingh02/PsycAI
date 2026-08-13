@@ -1,0 +1,21 @@
+# data (large, not versioned)
+ml/data/
+
+# python
+**/__pycache__/
+*.pyc
+.venv/
+
+# env / secrets
+.env
+
+# frontend
+frontend/node_modules/
+frontend/dist/
+
+# os
+.DS_Store
+
+# NOTE: artifacts/ is intentionally NOT ignored.
+# Trained weights are small and are the source of truth for the backend —
+# both ml/artifacts/ and backend/artifacts/ must stay versioned.

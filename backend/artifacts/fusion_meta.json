@@ -1,0 +1,64 @@
+{
+  "features": [
+    "Sleep_Quality",
+    "Social_Engagement",
+    "Daily_App_Usage_Min",
+    "Typing_Speed_WPM",
+    "Session_Frequency",
+    "Idle_Time_Min",
+    "Facial_Emotion_Variance",
+    "Eye_Blink_Rate",
+    "Smile_Intensity",
+    "Head_Motion_Index",
+    "MFCC_Mean",
+    "MFCC_Variance",
+    "Pitch_Mean",
+    "Speech_Rate",
+    "Heart_Rate_BPM",
+    "HRV_Index",
+    "Skin_Temperature",
+    "GSR_Level"
+  ],
+  "groups": {
+    "behavioral": [
+      "Sleep_Quality",
+      "Social_Engagement",
+      "Daily_App_Usage_Min",
+      "Typing_Speed_WPM",
+      "Session_Frequency",
+      "Idle_Time_Min"
+    ],
+    "facial": [
+      "Facial_Emotion_Variance",
+      "Eye_Blink_Rate",
+      "Smile_Intensity",
+      "Head_Motion_Index"
+    ],
+    "acoustic": [
+      "MFCC_Mean",
+      "MFCC_Variance",
+      "Pitch_Mean",
+      "Speech_Rate"
+    ],
+    "physiological": [
+      "Heart_Rate_BPM",
+      "HRV_Index",
+      "Skin_Temperature",
+      "GSR_Level"
+    ]
+  },
+  "class_order": [
+    "Healthy",
+    "Mild_Stress",
+    "Moderate_Stress",
+    "Severe_Stress"
+  ],
+  "reg_targets": [
+    "Depression_Score",
+    "Anxiety_Score",
+    "Stress_Score"
+  ],
+  "d_model": 32,
+  "heads": 4,
+  "best_macro_f1": 0.20684167754800953
+}

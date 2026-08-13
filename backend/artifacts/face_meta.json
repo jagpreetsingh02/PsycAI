@@ -1,0 +1,43 @@
+{
+  "classes": [
+    "Angry",
+    "Disgust",
+    "Fear",
+    "Happy",
+    "Neutral",
+    "Sad",
+    "Surprise"
+  ],
+  "index_to_emotion": {
+    "0": "Angry",
+    "1": "Disgust",
+    "2": "Fear",
+    "3": "Happy",
+    "4": "Neutral",
+    "5": "Sad",
+    "6": "Surprise"
+  },
+  "emotion_to_stress": {
+    "happy": "Healthy",
+    "neutral": "Healthy",
+    "sad": "Mild_Stress",
+    "surprise": "Mild_Stress",
+    "fear": "Moderate_Stress",
+    "disgust": "Moderate_Stress",
+    "angry": "Severe_Stress"
+  },
+  "img_size": 224,
+  "normalize": {
+    "mean": [
+      0.485,
+      0.456,
+      0.406
+    ],
+    "std": [
+      0.229,
+      0.224,
+      0.225
+    ]
+  },
+  "test_macro_f1": 0.6607927006147433
+}

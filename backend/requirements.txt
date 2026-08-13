@@ -1,0 +1,23 @@
+# PsycAI backend — pinned to the versions this app was verified against.
+
+# --- API ---------------------------------------------------------------
+fastapi==0.139.0
+uvicorn==0.51.0
+pydantic==2.13.4
+python-multipart==0.0.32        # multipart uploads for the face/speech routes
+python-dotenv==1.2.2
+
+# --- model runtime -----------------------------------------------------
+torch==2.13.0
+torchvision==0.28.0             # efficientnet_b0 for the face expert
+numpy==2.5.1
+scikit-learn==1.9.0             # StandardScaler inside the .pkl bundles
+joblib==1.5.3                   # unpickles tabular_models.pkl / fusion_scalers.pkl
+lightgbm==4.7.0                 # tabular_models.pkl was trained with backend="lightgbm"
+                                # macOS also needs the OpenMP runtime: brew install libomp
+pillow==12.3.0                  # image decoding for /predict/face
+
+# --- needed by the endpoints still stubbed -----------------------------
+# librosa                       # /predict/speech audio decoding
+# shap                          # /explain/shap
+groq==1.5.0                     # /report narrative

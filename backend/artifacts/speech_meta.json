@@ -1,0 +1,47 @@
+{
+  "emotions": [
+    "neutral",
+    "calm",
+    "happy",
+    "sad",
+    "angry",
+    "fearful",
+    "disgust",
+    "surprised"
+  ],
+  "index_to_emotion": {
+    "0": "neutral",
+    "1": "calm",
+    "2": "happy",
+    "3": "sad",
+    "4": "angry",
+    "5": "fearful",
+    "6": "disgust",
+    "7": "surprised"
+  },
+  "emotion_to_stress": {
+    "neutral": "Healthy",
+    "calm": "Healthy",
+    "happy": "Healthy",
+    "sad": "Mild_Stress",
+    "surprised": "Mild_Stress",
+    "fearful": "Moderate_Stress",
+    "angry": "Moderate_Stress",
+    "disgust": "Severe_Stress"
+  },
+  "sr": 16000,
+  "duration": 3.0,
+  "n_mels": 64,
+  "n_fft": 1024,
+  "hop": 512,
+  "max_frames": 128,
+  "val_actors": [
+    3,
+    4
+  ],
+  "test_actors": [
+    21,
+    22
+  ],
+  "test_macro_f1": 0.6342660768967777
+}
