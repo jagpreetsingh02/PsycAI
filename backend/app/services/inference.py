@@ -16,13 +16,25 @@ from .registry import ModelRegistry
 
 
 def predict_tabular(reg: ModelRegistry, features: dict[str, float]) -> dict[str, Any]:
-    """GBM baseline — class probabilities plus the three severity scores."""
+    """Retrained tabular bundle — classification plus the D/A/S regressions.
+
+    The bundle carries **two** feature spaces, and mixing them up is a silent
+    500 (or worse, a wrong answer):
+
+    * `features` (21) + `scaler`     -> the classifier. 18 markers + D/A/S.
+    * `reg_features` (18) + `reg_scaler` -> the regressors. They *predict* D/A/S,
+      so those three cannot be among their inputs.
+
+    `features` must supply all 21 names; the 18 for the regressors are taken
+    from the same dict.
+    """
     bundle = reg.tabular
     assert bundle is not None  # guarded by the router
 
     feature_names = bundle["features"]
     class_order = bundle["class_order"]
 
+    # ---- classification: 21 features, in the bundle's stored order ----------
     row = vectorize_features(features, feature_names)
     scaled = bundle["scaler"].transform(row)
 
@@ -35,10 +47,16 @@ def predict_tabular(reg: ModelRegistry, features: dict[str, float]) -> dict[str,
     }
     # Re-key in the canonical class_order for stable, predictable output.
     class_probs = {c: class_probs.get(c, 0.0) for c in class_order}
-
     predicted = max(class_probs, key=class_probs.__getitem__)
+
+    # ---- regression: its own 18-feature space and its own scaler -----------
+    reg_names = bundle.get("reg_features", feature_names)
+    reg_scaler = bundle.get("reg_scaler", bundle["scaler"])
+    reg_row = vectorize_features(features, reg_names)
+    reg_scaled = reg_scaler.transform(reg_row)
+
     scores = {
-        target: round(float(model.predict(scaled)[0]), 3)
+        target: round(float(model.predict(reg_scaled)[0]), 3)
         for target, model in bundle["regressors"].items()
     }
 
@@ -47,7 +65,8 @@ def predict_tabular(reg: ModelRegistry, features: dict[str, float]) -> dict[str,
         "predicted_class": predicted,
         "confidence": class_probs[predicted],
         "scores": scores,
-        "model_backend": bundle.get("backend", "unknown"),
+        "model_backend": bundle.get("backend", bundle.get("method", "unknown")),
+        "n_features": len(feature_names),
     }
 
 
@@ -128,42 +147,3 @@ def shap_contributions(
     ]
     out.sort(key=lambda d: abs(d["value"]), reverse=True)
     return out
-
-
-def predict_fusion(reg: ModelRegistry, features: dict[str, float]) -> dict[str, Any]:
-    """Fusion net — class probabilities, severity scores, and gate weights."""
-    import torch
-
-    meta = reg.fusion_meta
-    model = reg.fusion_model
-    assert meta is not None and model is not None  # guarded by the router
-
-    row = vectorize_features(features, meta["features"])
-    scaled = reg.feature_scaler.transform(row).astype("float32")
-    x = torch.tensor(scaled, device=reg.device)
-
-    with torch.no_grad():
-        logits, reg_pred, gate = model(x, return_gate=True)
-        probs = torch.softmax(logits, dim=1)[0].cpu().numpy()
-        # Targets were standardised during training, so invert before returning.
-        scores_raw = reg.target_scaler.inverse_transform(reg_pred.cpu().numpy())[0]
-        gate_w = gate[0].cpu().numpy()
-
-    class_probs = {
-        c: round(float(p), 6) for c, p in zip(meta["class_order"], probs)
-    }
-    predicted = max(class_probs, key=class_probs.__getitem__)
-
-    return {
-        "class_probs": class_probs,
-        "predicted_class": predicted,
-        "confidence": class_probs[predicted],
-        "scores": {
-            t: round(float(v), 3)
-            for t, v in zip(meta["reg_targets"], scores_raw)
-        },
-        "modality_weights": {
-            g: round(float(w), 6) for g, w in zip(meta["groups"].keys(), gate_w)
-        },
-        "expert_votes": {},
-    }

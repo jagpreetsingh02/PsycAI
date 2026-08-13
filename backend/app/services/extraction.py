@@ -10,15 +10,17 @@ obtained — `measured`, `static_proxy`, or `imputed`. The UI is required to
 surface that distinction: a blink *rate* cannot be measured from one still
 frame, and presenting a proxy as a measurement would be a lie about evidence.
 
-IMPORTANT CALIBRATION CAVEAT
-----------------------------
-The 18-feature training table is synthetic. Its `MFCC_Mean` column has mean
--0.16 / sd 28.9, which is not the scale real librosa MFCCs come out on; the same
-applies to the other acoustic and facial columns. Extracted values are therefore
-mapped onto the training distribution (see `_to_training_scale`) rather than fed
-in raw, and every extracted feature is reported with `calibrated: true` so the
-provenance stays visible. Without a real labelled recording set there is no way
-to fit an honest mapping — this is a demo-grade bridge, not a validated one.
+VALUES ARE RAW
+--------------
+These eight features are **contextual evidence only** — since the fusion model
+was removed, nothing consumes them as model input. They are therefore reported
+in their real physical units (blinks/min, Hz, words/s) rather than mapped onto
+the synthetic training distribution. The earlier calibration bridge existed
+solely to keep the fusion net in-distribution; with that model gone, mapping
+real measurements onto a synthetic scale would invent precision for no reason.
+
+What still drives the assessment is the face/speech *experts* (CNNs over the raw
+media, real benchmark scores) and the threshold classifier over D+A+S.
 """
 
 from __future__ import annotations
@@ -52,14 +54,14 @@ class Feature:
     value: float
     source: str  # measured | static_proxy | imputed
     detail: str = ""
-    calibrated: bool = False
+    name: str = ""
 
     def as_dict(self) -> dict[str, Any]:
         return {
             "value": round(float(self.value), 4),
             "source": self.source,
             "detail": self.detail,
-            "calibrated": self.calibrated,
+            "unit": UNITS.get(self.name, ""),
         }
 
 
@@ -73,6 +75,8 @@ class ExtractionResult:
         return {k: v.value for k, v in self.features.items()}
 
     def as_dict(self) -> dict[str, Any]:
+        for key, feat in self.features.items():
+            feat.name = key
         return {
             "features": {k: v.as_dict() for k, v in self.features.items()},
             "expert": self.expert,
@@ -81,51 +85,45 @@ class ExtractionResult:
 
 
 # --------------------------------------------------------------------------
-# calibration
+# units
 # --------------------------------------------------------------------------
 
-_SCALER_STATS: dict[str, tuple[float, float]] | None = None
+# Real unit for each extracted feature, carried into the payload so the UI can
+# render "22.4 blinks/min" instead of a bare number.
+UNITS: dict[str, str] = {
+    "Eye_Blink_Rate": "blinks/min",
+    "Head_Motion_Index": "index 0-1",
+    "Facial_Emotion_Variance": "entropy 0-1",
+    "Smile_Intensity": "index 0-1",
+    "MFCC_Mean": "dB",
+    "MFCC_Variance": "dB^2",
+    "Pitch_Mean": "Hz",
+    "Speech_Rate": "words/s",
+}
 
 
-def training_stats() -> dict[str, tuple[float, float]]:
-    """(mean, sd) per feature, straight from the fitted fusion feature_scaler."""
-    global _SCALER_STATS
-    if _SCALER_STATS is None:
-        import joblib
+def feature_stats() -> dict[str, tuple[float, float]]:
+    """(mean, sd) per feature from the tabular scaler.
 
-        from ..utils.mappings import load_meta
-
-        scalers = joblib.load(ARTIFACTS_DIR / "fusion_scalers.pkl")
-        meta = load_meta(ARTIFACTS_DIR / "fusion_meta.json")
-        fs = scalers["feature_scaler"]
-        _SCALER_STATS = {
-            name: (float(m), float(s))
-            for name, m, s in zip(meta["features"], fs.mean_, fs.scale_)
-        }
-    return _SCALER_STATS
-
-
-def _to_training_scale(name: str, z: float) -> float:
-    """Place a normalised score onto the training column's distribution.
-
-    `z` is a standard-normal-ish score derived from the real measurement. It is
-    mapped to mean + z*sd of the synthetic training column so the fusion model
-    sees an in-distribution value. Clipped to +/-3 sd so one odd frame cannot
-    produce an absurd input.
+    Only used by the SHAP demo endpoint, which still needs a complete 18-vector.
+    The assessment path no longer imputes anything — a feature that was not
+    collected is reported as absent rather than silently invented.
     """
-    mean, sd = training_stats().get(name, (0.0, 1.0))
-    return mean + float(np.clip(z, -3.0, 3.0)) * sd
+    import joblib
+
+    bundle = joblib.load(ARTIFACTS_DIR / "tabular_models.pkl")
+    scaler = bundle["scaler"]
+    return {
+        name: (float(m), float(s))
+        for name, m, s in zip(bundle["features"], scaler.mean_, scaler.scale_)
+    }
 
 
 def impute_missing(
     provided: dict[str, float], feature_order: Sequence[str]
 ) -> tuple[dict[str, float], list[str]]:
-    """Fill any absent feature with its training mean.
-
-    Returns the complete row plus the list of names that had to be imputed, so
-    the caller can lower confidence and tell the user what was inferred.
-    """
-    stats = training_stats()
+    """Fill absent features with the training mean — SHAP demo only."""
+    stats = feature_stats()
     filled: dict[str, float] = {}
     imputed: list[str] = []
     for name in feature_order:
@@ -287,23 +285,23 @@ def extract_vision(
         # count falling edges: open -> closed transitions
         blinks = int(np.sum(closed[1:] & ~closed[:-1])) + int(closed[0])
         rate = blinks / max(duration_s, 1e-3) * 60.0
-        z = (rate - 17.0) / 8.0  # centre on a typical resting 17 blinks/min
         out.features["Eye_Blink_Rate"] = Feature(
-            _to_training_scale("Eye_Blink_Rate", z),
+            rate,
             "measured",
             f"{blinks} blink(s) over {duration_s:.1f}s = {rate:.1f}/min",
-            calibrated=True,
         )
     else:
         # One frame gives openness, never a rate. Map openness to a plausible
         # rate and say so — a wide-open eye implies an unremarkable blink rate.
+        # Map openness onto a plausible resting rate (~17/min at fully open,
+        # rising as the eye sits more closed). Flagged static_proxy: it is an
+        # inference from one frame, not a count.
         openness = float(np.clip(ears.mean() / 0.30, 0.0, 1.5))
-        z = (0.9 - openness) * 1.2
+        openness_rate = round(17.0 + (0.9 - openness) * 10.0, 2)
         out.features["Eye_Blink_Rate"] = Feature(
-            _to_training_scale("Eye_Blink_Rate", z),
+            openness_rate,
             "static_proxy",
             f"EAR openness {ears.mean():.3f} from a single frame — not a measured rate",
-            calibrated=True,
         )
 
     # ---- Head_Motion_Index ----------------------------------------------
@@ -313,21 +311,21 @@ def extract_vision(
         rot = float(
             np.mean([abs(a["yaw"]) + abs(a["pitch"]) + abs(a["roll"]) for a in analysed])
         )
-        z = (disp / 6.0 + rot / 30.0) - 1.0
+        # Composite 0-1 index: per-frame nose displacement plus rotational
+        # deviation, each normalised against a brisk-movement reference.
+        motion_index = round(min(1.0, disp / 12.0 + rot / 60.0), 4)
         out.features["Head_Motion_Index"] = Feature(
-            _to_training_scale("Head_Motion_Index", z),
+            motion_index,
             "measured",
             f"nose displacement {disp:.1f}px/frame, mean rotation {rot:.1f}deg",
-            calibrated=True,
         )
     else:
         a = analysed[0]
         rot = abs(a["yaw"]) + abs(a["pitch"]) + abs(a["roll"])
         out.features["Head_Motion_Index"] = Feature(
-            _to_training_scale("Head_Motion_Index", rot / 30.0 - 1.0),
+            min(1.0, rot / 30.0),
             "static_proxy",
             f"rotational deviation from frontal {rot:.1f}deg (no motion across frames)",
-            calibrated=True,
         )
 
     # ---- Facial_Emotion_Variance ----------------------------------------
@@ -338,19 +336,17 @@ def extract_vision(
         p = p / p.sum()
         entropy = float(-(p * np.log(p)).sum() / math.log(len(p)))  # 0..1
         out.features["Facial_Emotion_Variance"] = Feature(
-            _to_training_scale("Facial_Emotion_Variance", (entropy - 0.5) * 2.4),
+            entropy,
             "measured",
             f"normalised softmax entropy {entropy:.3f}",
-            calibrated=True,
         )
     else:
         # Fall back to blendshape spread when the expert vote is unavailable.
         spread = float(np.std([a["blend"].get("jawOpen", 0.0) for a in analysed])) if multi else 0.0
         out.features["Facial_Emotion_Variance"] = Feature(
-            _to_training_scale("Facial_Emotion_Variance", spread * 4 - 1),
+            spread,
             "static_proxy",
             "emotion softmax unavailable; blendshape spread used",
-            calibrated=True,
         )
 
     # ---- Smile_Intensity -------------------------------------------------
@@ -368,11 +364,10 @@ def extract_vision(
     parts = [smile_bs, geo] + ([float(happy_prob)] if happy_prob is not None else [])
     smile = float(np.clip(np.mean(parts), 0.0, 1.0))
     out.features["Smile_Intensity"] = Feature(
-        _to_training_scale("Smile_Intensity", (smile - 0.5) * 2.4),
+        smile,
         "measured",
         f"blendshape {smile_bs:.2f}, mouth/face geometry {geo:.2f}"
         + (f", happy p={happy_prob:.2f}" if happy_prob is not None else ""),
-        calibrated=True,
     )
 
     out.notes.append(
@@ -406,16 +401,14 @@ def extract_audio(wav_bytes: bytes, speech_meta: dict[str, Any]) -> ExtractionRe
     mfcc_mean = float(np.mean(mfcc))
     mfcc_var = float(np.var(mfcc))
     out.features["MFCC_Mean"] = Feature(
-        _to_training_scale("MFCC_Mean", np.clip(mfcc_mean / 60.0, -3, 3)),
+        mfcc_mean,
         "measured",
         f"raw librosa MFCC mean {mfcc_mean:.2f} over 13 coefficients",
-        calibrated=True,
     )
     out.features["MFCC_Variance"] = Feature(
-        _to_training_scale("MFCC_Variance", np.clip((math.log1p(mfcc_var) - 6.5) / 1.5, -3, 3)),
+        mfcc_var,
         "measured",
         f"raw librosa MFCC variance {mfcc_var:.1f}",
-        calibrated=True,
     )
 
     # ---- Pitch_Mean ------------------------------------------------------
@@ -425,11 +418,10 @@ def extract_audio(wav_bytes: bytes, speech_meta: dict[str, Any]) -> ExtractionRe
         if voiced_f0.size:
             pitch = float(np.mean(voiced_f0))
             out.features["Pitch_Mean"] = Feature(
-                _to_training_scale("Pitch_Mean", (pitch - 165.0) / 45.0),
+                pitch,
                 "measured",
                 f"mean F0 {pitch:.1f} Hz over {voiced_f0.size} voiced frames",
-                calibrated=True,
-            )
+                )
         else:
             out.notes.append("No voiced frames found — Pitch_Mean will be imputed.")
     except Exception as exc:  # noqa: BLE001
@@ -441,10 +433,9 @@ def extract_audio(wav_bytes: bytes, speech_meta: dict[str, Any]) -> ExtractionRe
     syll_per_s = len(onsets) / max(duration, 1e-3)
     words_per_s = syll_per_s / 1.4
     out.features["Speech_Rate"] = Feature(
-        _to_training_scale("Speech_Rate", (words_per_s - 2.5) / 1.0),
+        words_per_s,
         "measured",
         f"{len(onsets)} onsets over {duration:.1f}s = {words_per_s:.2f} words/s (proxy)",
-        calibrated=True,
     )
 
     out.notes.append(f"{duration:.1f}s of audio analysed at {sr} Hz")

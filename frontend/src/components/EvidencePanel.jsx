@@ -54,7 +54,7 @@ export default function EvidencePanel({ show, onClose, payload }) {
               <span className="psyc-eyebrow">Why this result</span>
             </div>
 
-            <Section title="Feature importance (SHAP)">
+            <Section title="Attribution">
               {shap.length ? (
                 <div className="space-y-2">
                   {shap.map((s) => (
@@ -80,8 +80,9 @@ export default function EvidencePanel({ show, onClose, payload }) {
                   ))}
                 </div>
               ) : (
-                <p className="font-mono text-[11px] text-faint">
-                  {payload?.explainability?.shap_error ?? 'No SHAP values returned.'}
+                <p className="rounded-xl border border-dashed border-line-3 bg-surface-2 px-4 py-3 font-mono text-[11px] leading-relaxed text-faint">
+                  {payload?.explainability?.note ??
+                    'No per-feature attribution for this assessment.'}
                 </p>
               )}
             </Section>
@@ -109,8 +110,8 @@ export default function EvidencePanel({ show, onClose, payload }) {
                   )}
                 </div>
                 <p className="mt-2 font-mono text-[10px] leading-relaxed text-faint">
-                  Trained on separate, unlinked datasets. Supporting evidence only —
-                  never inputs to the fusion model.
+                  Trained on separate, unlinked datasets. They corroborate the
+                  assessment by confidence weighting — they never set the status.
                 </p>
               </Section>
             )}
@@ -146,7 +147,7 @@ export default function EvidencePanel({ show, onClose, payload }) {
               </Section>
             )}
 
-            <Section title={`All 18 inputs — ${payload?.imputed_features?.length ?? 0} imputed`}>
+            <Section title="Contextual markers">
               <div className="max-h-56 space-y-1.5 overflow-y-auto rounded-xl border border-line bg-surface-2 p-3 font-mono text-[10.5px]">
                 {Object.entries(provenance).map(([name, p]) => (
                   <div key={name} className="flex items-baseline justify-between gap-2">

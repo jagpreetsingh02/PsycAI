@@ -48,18 +48,3 @@ def stress_lookup(meta: dict[str, Any]) -> dict[str, str]:
 def emotion_to_stress(meta: dict[str, Any], emotion: str) -> str | None:
     """Map one emotion label to its stress level, or None if unmapped."""
     return stress_lookup(meta).get(emotion.casefold())
-
-
-def group_slices(groups: dict[str, list[str]]) -> dict[str, tuple[int, int]]:
-    """Contiguous [start, end) column slice for each modality group.
-
-    Mirrors the `sl` dict built in `train_multitask_fusion.py`: groups are laid
-    out back-to-back in the order they appear in `fusion_meta.json["groups"]`,
-    which is the same order the flat `features` list uses.
-    """
-    slices: dict[str, tuple[int, int]] = {}
-    cursor = 0
-    for name, cols in groups.items():
-        slices[name] = (cursor, cursor + len(cols))
-        cursor += len(cols)
-    return slices

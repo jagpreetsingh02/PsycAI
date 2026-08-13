@@ -28,9 +28,8 @@ def vectorize_features(
 ) -> np.ndarray:
     """Order a feature dict into the (1, n) row the model was trained on.
 
-    Feature order matters and differs between artifacts — the tabular pickle
-    carries the CSV column order while `fusion_meta.json` carries the
-    modality-grouped order — so each caller passes its own model's list.
+    Feature order matters, so each caller passes the list from the artifact it
+    is about to call (today that is only the tabular bundle, via the SHAP demo).
     Unknown extra keys are ignored; missing ones are an error.
     """
     missing = [name for name in feature_names if name not in features]
@@ -99,11 +98,3 @@ def preprocess_audio(wav_bytes: bytes, speech_meta: dict[str, Any]):
     mel = (mel - mel.mean()) / (mel.std() + 1e-8)
 
     return torch.from_numpy(mel.astype(np.float32))[None, None]
-
-
-def softmax_dict(logits: np.ndarray, labels: Sequence[str]) -> dict[str, float]:
-    """Softmax a 1-D logit vector into a label -> probability dict."""
-    shifted = logits - np.max(logits)
-    exp = np.exp(shifted)
-    probs = exp / exp.sum()
-    return {label: round(float(p), 6) for label, p in zip(labels, probs)}

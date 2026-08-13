@@ -1,7 +1,11 @@
-"""Prediction endpoints.
+"""Prediction endpoints — the tabular classifier and the two media experts.
 
-Live: `/predict/tabular`, `/predict/fusion`.
-Stubbed (501): `/predict/face`, `/predict/speech`.
+`/predict/fusion` is gone for good: that model scored 20% macro-F1, below the
+25% random baseline.
+
+`/predict/tabular` is back, now over the **retrained 21-feature** classifier
+(the original 18 markers + Depression/Anxiety/Stress). Read the note on
+`/demo/feature-shap` below before quoting its accuracy at anyone.
 """
 
 from __future__ import annotations
@@ -9,8 +13,8 @@ from __future__ import annotations
 from fastapi import APIRouter, File, HTTPException, UploadFile
 
 from ..config import DISCLAIMER
-from ..schemas import FeatureRequest, FusionPrediction, TabularPrediction
-from ..services.inference import predict_face, predict_fusion, predict_speech, predict_tabular
+from ..schemas import FeatureRequest
+from ..services.inference import predict_face, predict_speech, predict_tabular
 from ..services.preprocessing import MissingFeatures
 from ..services.registry import registry
 
@@ -38,31 +42,15 @@ def _bad_features(exc: MissingFeatures) -> HTTPException:
     )
 
 
-@router.post("/tabular", response_model=TabularPrediction)
-def tabular(payload: FeatureRequest) -> TabularPrediction:
-    """18 features -> class probabilities + Depression/Anxiety/Stress (GBM baseline)."""
+@router.post("/tabular")
+def tabular(payload: FeatureRequest):
+    """21 features (18 markers + D/A/S) -> class probabilities + D/A/S regressions."""
     _require("tabular")
     try:
-        result = predict_tabular(registry, payload.features)
+        result = predict_tabular(registry, payload.full_features())
     except MissingFeatures as exc:
         raise _bad_features(exc) from exc
-    return TabularPrediction(**result, disclaimer=DISCLAIMER)
-
-
-@router.post("/fusion", response_model=FusionPrediction)
-def fusion(payload: FeatureRequest) -> FusionPrediction:
-    """18 features -> class probabilities, D/A/S, and per-modality gate weights.
-
-    Optional image/wav corroboration from the face and speech experts is not
-    wired up yet; those experts are trained on unlinked datasets and will be
-    attached as `expert_votes` evidence, never as inputs to the fusion net.
-    """
-    _require("fusion")
-    try:
-        result = predict_fusion(registry, payload.features)
-    except MissingFeatures as exc:
-        raise _bad_features(exc) from exc
-    return FusionPrediction(**result, disclaimer=DISCLAIMER)
+    return {**result, "disclaimer": DISCLAIMER}
 
 
 @router.post("/face")
@@ -93,3 +81,50 @@ async def speech(file: UploadFile = File(...)):
         raise
     except Exception as exc:  # noqa: BLE001
         raise HTTPException(422, f"Could not read audio: {type(exc).__name__}: {exc}") from exc
+
+
+# --------------------------------------------------------------------------
+# Demo-only: the GBM over the 18 synthetic features. Kept for the SHAP
+# visualisation, clearly labelled, and deliberately NOT on /predict.
+# --------------------------------------------------------------------------
+
+demo_router = APIRouter(prefix="/demo", tags=["demo"])
+
+# The old wording ("features are synthetic noise") is no longer accurate now
+# that D/A/S are in the feature set: those three DO carry signal. What is worth
+# warning about is the opposite — the model looks strong largely because it can
+# read the severity scores the user typed in.
+DEMO_WARNING = (
+    "The 18 behavioural markers are synthetic noise (audit: max inter-feature "
+    "correlation 0.044, all |rho| < 0.05 vs target). Any apparent accuracy here "
+    "comes from Depression/Anxiety/Stress, which the user supplied — the model "
+    "is largely re-deriving the label from the scores, not inferring it from "
+    "behaviour. Use for SHAP visualisation, not as evidence of predictive power."
+)
+
+
+@demo_router.post("/feature-shap")
+def feature_shap(payload: FeatureRequest):
+    """18 features -> GBM output + SHAP contributions. Demonstration only."""
+    _require("tabular")
+    full = payload.full_features()
+    try:
+        result = predict_tabular(registry, full)
+    except MissingFeatures as exc:
+        raise _bad_features(exc) from exc
+
+    try:
+        from ..services.inference import shap_contributions
+
+        values = shap_contributions(registry, full, result["predicted_class"])
+    except Exception as exc:  # noqa: BLE001 - the demo still renders without SHAP
+        values = []
+        result["shap_error"] = f"{type(exc).__name__}: {exc}"
+
+    return {
+        **result,
+        "shap": values,
+        "top_shap": values[:8],
+        "warning": DEMO_WARNING,
+        "disclaimer": DISCLAIMER,
+    }

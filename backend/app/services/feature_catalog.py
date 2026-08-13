@@ -3,7 +3,7 @@
 This is **display copy only** — a plain-language label, a unit, and one line on
 what the marker actually measures. It is deliberately *not* a model parameter:
 nothing here is loaded by a model, and the authoritative feature list, ordering
-and modality grouping still come from `fusion_meta.json` at runtime (see
+and modality grouping live in FEATURE_GROUPS below (see
 CLAUDE.md "Conventions"). `describe()` validates every name against the loaded
 meta so this file can never silently disagree with the artifacts.
 
@@ -119,19 +119,35 @@ def known_features() -> list[str]:
     return list(CATALOG)
 
 
+# Modality grouping. No longer a model parameter — just how the UI groups the
+# 18 contextual markers.
+FEATURE_GROUPS: dict[str, list[str]] = {
+    "behavioral": [
+        "Sleep_Quality", "Social_Engagement", "Daily_App_Usage_Min",
+        "Typing_Speed_WPM", "Session_Frequency", "Idle_Time_Min",
+    ],
+    "facial": [
+        "Facial_Emotion_Variance", "Eye_Blink_Rate", "Smile_Intensity",
+        "Head_Motion_Index",
+    ],
+    "acoustic": ["MFCC_Mean", "MFCC_Variance", "Pitch_Mean", "Speech_Rate"],
+    "physiological": ["Heart_Rate_BPM", "HRV_Index", "Skin_Temperature", "GSR_Level"],
+}
+
+
 def describe(name: str, meta: dict[str, Any] | None = None) -> dict[str, str]:
     """Return `{name, label, unit, measures, modality}` for one feature.
 
-    Raises `KeyError` when the name is not one of the 18. When `meta` (the
-    loaded `fusion_meta.json`) is supplied, the modality comes from its
-    `groups`, never from a constant here.
+    Raises `KeyError` when the name is not one of the 18. `meta` may supply an
+    override `groups` mapping; otherwise FEATURE_GROUPS above is used.
     """
     if name not in CATALOG:
         raise KeyError(name)
 
     label, unit, measures = CATALOG[name]
     modality = ""
-    for group, columns in ((meta or {}).get("groups") or {}).items():
+    groups = ((meta or {}).get("groups")) or FEATURE_GROUPS
+    for group, columns in groups.items():
         if name in columns:
             modality = group
             break

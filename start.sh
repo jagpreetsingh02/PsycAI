@@ -2,12 +2,15 @@
 #
 # PsycAI — start the backend and frontend together.
 #
-#   ./start.sh              start both
+#   ./start.sh              start both in the foreground (Ctrl+C stops)
+#   ./start.sh detach       start both in the background and return
+#   ./start.sh stop         stop a detached run
+#   ./start.sh status       report what is listening
 #   ./start.sh backend      backend only
 #   ./start.sh frontend     frontend only
 #   ./start.sh --setup      force dependency setup, then start
 #
-# Ctrl+C stops everything. First run installs whatever is missing.
+# First run installs whatever is missing.
 
 set -euo pipefail
 
@@ -34,8 +37,9 @@ MODE="both"; FORCE_SETUP=0
 for arg in "$@"; do
   case "$arg" in
     backend|frontend|both) MODE="$arg" ;;
+    detach|stop|status) MODE="$arg" ;;
     --setup) FORCE_SETUP=1 ;;
-    -h|--help) sed -n '2,11p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,13p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) die "Unknown argument: $arg (try --help)" ;;
   esac
 done
@@ -75,7 +79,21 @@ setup_backend() {
     fi
   fi
 
-  [[ -f "$ROOT/backend/.env" ]] || warn "backend/.env missing — /report returns 503. Copy backend/.env.example and add GROQ_API_KEY."
+  # The app reads backend/.env first, then falls back to the repo-root .env.
+  # Tolerate 'KEY=v', 'KEY = v', quoted values and a missing trailing newline —
+  # python-dotenv strips whitespace around the name, so the check must too.
+  # Each file is tested separately: BSD grep returns non-zero when ANY named
+  # file is missing, even with -s, so passing both at once always "fails".
+  local key_re='^[[:space:]]*GROQ_API_KEY[[:space:]]*=[[:space:]]*[^[:space:]]'
+  local found=0 f
+  for f in "$ROOT/backend/.env" "$ROOT/.env"; do
+    [[ -f "$f" ]] && grep -qE "$key_re" "$f" && found=1
+  done
+  if [[ $found -eq 1 ]]; then
+    ok "GROQ_API_KEY found — narratives, tooltips and chat enabled"
+  else
+    warn "No GROQ_API_KEY in backend/.env or .env — /report, /tooltip and /chat return 503."
+  fi
 }
 
 setup_frontend() {
@@ -190,6 +208,73 @@ start_frontend() {
   done
   warn "Frontend did not answer within 60s — check the Vite output above."
 }
+
+# ------------------------------------------------------- detached control ---
+# The foreground script owns its children and kills them on exit (that is what
+# makes Ctrl+C clean). To keep serving after this shell goes away it must run in
+# its own session — macOS has no setsid, so python's start_new_session does it.
+
+RUN_LOG="$ROOT/.psycai-run.log"
+
+psycai_status() {
+  trap - INT TERM EXIT          # read-only: must not run the shutdown handler
+  local any=0 pid
+  for pair in "backend:$BACKEND_PORT" "frontend:$FRONTEND_PORT"; do
+    pid="$(lsof -ti "tcp:${pair#*:}" -sTCP:LISTEN 2>/dev/null | head -1)"
+    if [[ -n "$pid" ]]; then ok "${pair%%:*} listening on ${pair#*:} (pid $pid)"; any=1
+    else warn "${pair%%:*} not running (port ${pair#*:} free)"; fi
+  done
+  [[ $any -eq 1 ]] && printf '    app  %shttp://localhost:%s%s\n' "$BOLD" "$FRONTEND_PORT" "$RST"
+  return 0
+}
+
+psycai_stop() {
+  trap - INT TERM EXIT          # this invocation owns nothing; do not self-clean
+  local pids stopped=0
+  for port in "$BACKEND_PORT" "$FRONTEND_PORT"; do
+    pids="$(lsof -ti "tcp:$port" -sTCP:LISTEN 2>/dev/null || true)"
+    if [[ -n "$pids" ]]; then
+      kill $pids 2>/dev/null || true
+      for _ in $(seq 1 20); do port_busy "$port" || break; sleep 0.25; done
+      pids="$(lsof -ti "tcp:$port" -sTCP:LISTEN 2>/dev/null || true)"
+      [[ -n "$pids" ]] && kill -9 $pids 2>/dev/null || true
+      ok "stopped whatever held port $port"; stopped=1
+    fi
+  done
+  [[ $stopped -eq 0 ]] && warn "nothing was running"
+  return 0
+}
+
+psycai_detach() {
+  trap - INT TERM EXIT          # the child owns the services from here
+  say "Starting detached; log -> $RUN_LOG"
+  : > "$RUN_LOG"
+  python3 -c "
+import subprocess, sys
+log = open(sys.argv[2], 'ab')
+subprocess.Popen([sys.argv[1], 'both'], stdout=log, stderr=log,
+                 stdin=subprocess.DEVNULL, start_new_session=True, cwd=sys.argv[3])
+" "${BASH_SOURCE[0]}" "$RUN_LOG" "$ROOT"
+
+  for _ in $(seq 1 180); do
+    grep -q "PsycAI is running" "$RUN_LOG" 2>/dev/null && break
+    sleep 1
+  done
+  if grep -q "PsycAI is running" "$RUN_LOG" 2>/dev/null; then
+    ok "detached and serving — safe to close this terminal"
+    psycai_status
+    printf '  %sstop with: ./start.sh stop%s\n' "$DIM" "$RST"
+  else
+    die "did not come up within 180s — see $RUN_LOG"
+  fi
+  return 0
+}
+
+case "$MODE" in
+  status)   psycai_status; exit 0 ;;
+  stop)     psycai_stop;   exit 0 ;;
+  detach)   psycai_detach; exit 0 ;;
+esac
 
 case "$MODE" in
   backend)  setup_backend;  start_backend ;;

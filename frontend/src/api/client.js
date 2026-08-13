@@ -47,9 +47,24 @@ const postJson = (path, payload) =>
 
 export const getHealth = () => request('/health')
 
-export const predictTabular = (features) => postJson('/predict/tabular', { features })
+/** The retrained 21-feature classifier: 18 markers + the three severity scores. */
+export const predictTabular = ({ features, depression, anxiety, stress }) =>
+  postJson('/predict/tabular', {
+    features,
+    depression_score: depression,
+    anxiety_score: anxiety,
+    stress_score: stress,
+  })
 
-export const predictFusion = (features) => postJson('/predict/fusion', { features })
+/** Same inputs, plus SHAP. Carries a `warning` about where its accuracy comes from. */
+export const featureShapDemo = ({ features, depression, anxiety, stress }) =>
+  postJson('/demo/feature-shap', {
+    features,
+    depression_score: depression,
+    anxiety_score: anxiety,
+    stress_score: stress,
+  })
+
 
 export const generateReport = (assessment, evidence) =>
   postJson('/report', { assessment, evidence })
@@ -80,8 +95,56 @@ export const extractAudio = (blob) => {
 }
 
 /** The orchestrator: collected features + extraction results -> full payload. */
-export const assess = ({ features, vision, audio, includeReport = true }) =>
-  postJson('/assess', { features, vision, audio, include_report: includeReport })
+/**
+ * The orchestrator. The classification comes from a DASS-style threshold on the
+ * D+A+S composite; the 18 markers ride along as contextual evidence only.
+ *
+ * The response is normalised into the shape the results components read, so a
+ * backend field rename does not ripple through every component.
+ */
+export const assess = async ({
+  depression,
+  anxiety,
+  stress,
+  contextFeatures = {},
+  vision,
+  audio,
+  includeReport = true,
+}) => {
+  const raw = await postJson('/assess', {
+    depression_score: depression,
+    anxiety_score: anxiety,
+    stress_score: stress,
+    context_features: contextFeatures,
+    vision,
+    audio,
+    include_report: includeReport,
+  })
+  return normalizeAssess(raw)
+}
+
+function normalizeAssess(raw) {
+  const pa = raw.primary_assessment ?? {}
+  const probs = pa.class_probabilities ?? {}
+  const confidence = probs[pa.mental_health_status] ?? 0
+
+  return {
+    ...raw,
+    primary_assessment: { ...pa, confidence, confidence_adjusted: confidence },
+    // Components read the weights from evidence_streams; the endpoint returns
+    // them at the top level.
+    evidence_streams: {
+      ...(raw.evidence_streams ?? {}),
+      modality_weights: raw.modality_weights ?? {},
+    },
+    feature_provenance: raw.context_features ?? {},
+    // Real SHAP again now that the 21-feature classifier decides the status.
+    // Expect Depression/Anxiety/Stress to top the list — they are user-entered,
+    // so their attribution is bookkeeping, not insight.
+    explainability: raw.explainability ?? {},
+    imputed_features: raw.imputed_features ?? [],
+  }
+}
 
 // ---------------------------------------------------------------------------
 // The three Groq-proxied guide endpoints. The browser never holds the API key,
