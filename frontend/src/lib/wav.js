@@ -6,8 +6,18 @@
 async function decode(blob) {
   const Ctx = window.AudioContext || window.webkitAudioContext
   const ctx = new Ctx()
+  const buffer = await blob.arrayBuffer()
   try {
-    return await ctx.decodeAudioData(await blob.arrayBuffer())
+    // Wire both the callback and promise forms: some WebKit builds resolve
+    // one and reject/hang the other for the identical bytes, so a plain
+    // `await ctx.decodeAudioData(buffer)` can throw "Unable to decode audio
+    // data" on a clip the callback form decodes fine.
+    return await new Promise((resolve, reject) => {
+      const maybePromise = ctx.decodeAudioData(buffer, resolve, reject)
+      if (maybePromise && typeof maybePromise.then === 'function') {
+        maybePromise.then(resolve, reject)
+      }
+    })
   } finally {
     ctx.close()
   }

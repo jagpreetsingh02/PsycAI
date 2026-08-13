@@ -95,6 +95,21 @@ export function useWebcam() {
   return { videoRef, active, error, busy, start, stop, grabFrame, captureBurst, setError }
 }
 
+// Preferred, in order: codecs `decodeAudioData` can reliably read back on the
+// same browser that recorded them. Leaving `mimeType` unset hands the choice
+// to the browser, which has picked containers its own decoder then rejects.
+const PREFERRED_MIME_TYPES = [
+  'audio/webm;codecs=opus',
+  'audio/ogg;codecs=opus',
+  'audio/webm',
+  'audio/mp4',
+]
+
+function pickMimeType() {
+  if (typeof MediaRecorder === 'undefined' || !MediaRecorder.isTypeSupported) return undefined
+  return PREFERRED_MIME_TYPES.find((t) => MediaRecorder.isTypeSupported(t))
+}
+
 /** Microphone recording, re-encoded to WAV for the backend. */
 export function useMicrophone() {
   const recorderRef = useRef(null)
@@ -120,7 +135,8 @@ export function useMicrophone() {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
       streamRef.current = stream
       chunksRef.current = []
-      const rec = new MediaRecorder(stream)
+      const mimeType = pickMimeType()
+      const rec = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream)
       rec.ondataavailable = (e) => e.data.size && chunksRef.current.push(e.data)
       rec.start()
       recorderRef.current = rec

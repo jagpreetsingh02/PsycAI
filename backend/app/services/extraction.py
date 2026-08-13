@@ -429,14 +429,17 @@ def extract_audio(wav_bytes: bytes, speech_meta: dict[str, Any]) -> ExtractionRe
 
     # ---- Speech_Rate -----------------------------------------------------
     # Syllable-nucleus proxy: onset peaks per second, ~1.4 syllables per word.
-    onsets = librosa.onset.onset_detect(y=y, sr=sr, units="time", backtrack=False)
-    syll_per_s = len(onsets) / max(duration, 1e-3)
-    words_per_s = syll_per_s / 1.4
-    out.features["Speech_Rate"] = Feature(
-        words_per_s,
-        "measured",
-        f"{len(onsets)} onsets over {duration:.1f}s = {words_per_s:.2f} words/s (proxy)",
-    )
+    try:
+        onsets = librosa.onset.onset_detect(y=y, sr=sr, units="time", backtrack=False)
+        syll_per_s = len(onsets) / max(duration, 1e-3)
+        words_per_s = syll_per_s / 1.4
+        out.features["Speech_Rate"] = Feature(
+            words_per_s,
+            "measured",
+            f"{len(onsets)} onsets over {duration:.1f}s = {words_per_s:.2f} words/s (proxy)",
+        )
+    except Exception as exc:  # noqa: BLE001
+        out.notes.append(f"Onset detection failed ({type(exc).__name__}) — will impute.")
 
     out.notes.append(f"{duration:.1f}s of audio analysed at {sr} Hz")
     return out

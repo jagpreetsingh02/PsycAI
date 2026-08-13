@@ -46,12 +46,15 @@ async def vision(
         except Exception as exc:  # noqa: BLE001 - extraction still useful without it
             expert = {"error": f"{type(exc).__name__}: {exc}"}
 
-    result = extract_vision(
-        frames,
-        duration_s=duration_s,
-        emotion_probs=emotion_probs,
-        happy_prob=happy_prob,
-    )
+    try:
+        result = extract_vision(
+            frames,
+            duration_s=duration_s,
+            emotion_probs=emotion_probs,
+            happy_prob=happy_prob,
+        )
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(422, f"Could not read image: {type(exc).__name__}: {exc}") from exc
     result.expert = expert
     if not result.features:
         raise HTTPException(422, {"error": "No face detected.", "notes": result.notes})
