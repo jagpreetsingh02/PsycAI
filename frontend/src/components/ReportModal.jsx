@@ -5,7 +5,7 @@
 
 import { AnimatePresence, motion } from 'motion/react'
 
-export default function ReportModal({ show, onClose, report, loading, error }) {
+export default function ReportModal({ show, onClose, report, loading, error, disclaimer }) {
   return (
     <AnimatePresence>
       {show && (
@@ -77,6 +77,7 @@ export default function ReportModal({ show, onClose, report, loading, error }) {
             <div className="mt-6 border-t border-line-2 pt-4">
               <p className="font-mono text-[10.5px] leading-relaxed text-faint">
                 {report?.disclaimer ??
+                  disclaimer ??
                   'Screening support only — not a medical diagnosis. Results are decision-support evidence for a qualified professional.'}
               </p>
             </div>

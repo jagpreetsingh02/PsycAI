@@ -1,31 +1,7 @@
+import HeroSlideshow from './HeroSlideshow'
+
 // The hero, rebuilt as React from PsycAI Hero.html — same type scale, copy,
 // signal-convergence panel and travelling-dot animation.
-
-const STREAMS = [
-  { name: 'Face', meta: 'EfficientNet-B0 · 7 emotions', glyph: 'ring' },
-  { name: 'Voice', meta: 'Log-mel CNN · 8 emotions', glyph: 'bars' },
-  { name: 'Behavioral', meta: 'Sleep · HRV · load', glyph: 'diamond' },
-]
-
-const LEVELS = [
-  { name: 'Healthy', color: 'var(--color-status-healthy)' },
-  { name: 'Mild', color: 'var(--color-status-mild)' },
-  { name: 'Moderate', color: 'var(--color-status-moderate)' },
-  { name: 'Severe', color: 'var(--color-status-severe)' },
-]
-
-function Glyph({ kind }) {
-  return (
-    <span className="flex h-10 w-10 items-center justify-center gap-[3px] rounded-xl border border-line bg-surface-2">
-      {kind === 'ring' && <span className="h-4 w-4 rounded-full border-[1.5px] border-navy" />}
-      {kind === 'bars' &&
-        [8, 16, 11].map((h, i) => (
-          <span key={i} className="w-[2px] rounded-sm bg-navy" style={{ height: h }} />
-        ))}
-      {kind === 'diamond' && <span className="h-3.5 w-3.5 rotate-45 bg-navy" />}
-    </span>
-  )
-}
 
 export default function Hero({ onStart }) {
   return (
@@ -82,99 +58,7 @@ export default function Hero({ onStart }) {
         </div>
       </div>
 
-      {/* Signal-convergence panel */}
-      <div className="psyc-fade-up psyc-card px-6 pt-[22px] pb-5" style={{ animationDelay: '0.25s' }}>
-        <div className="flex items-center justify-between gap-4 border-b border-line-2 pb-[18px]">
-          <span className="psyc-eyebrow">Signal convergence</span>
-          <span className="flex items-center gap-[7px]">
-            <span
-              className="psyc-breathe h-1.5 w-1.5 rounded-full"
-              style={{ background: 'var(--color-status-healthy)' }}
-            />
-            <span className="font-mono text-[10.5px] tracking-[0.08em] text-muted">
-              3 / 3 streams
-            </span>
-          </span>
-        </div>
-
-        <div className="grid grid-cols-[minmax(0,1fr)_90px_116px] items-center gap-2 pt-[26px] pb-[22px] sm:grid-cols-[minmax(0,1fr)_120px_116px]">
-          <div className="flex h-[220px] flex-col justify-between">
-            {STREAMS.map((s) => (
-              <div key={s.name} className="flex h-10 items-center gap-3">
-                <Glyph kind={s.glyph} />
-                <span className="flex flex-col gap-[3px]">
-                  <span className="text-sm font-medium text-ink">{s.name}</span>
-                  <span className="font-mono text-[10.5px] text-faint">{s.meta}</span>
-                </span>
-              </div>
-            ))}
-          </div>
-
-          {/* Travelling dots along the convergence lines */}
-          <div className="relative h-[220px]">
-            {[
-              { top: 20, w: 150, rot: 36.87, delay: 0, color: 'var(--color-navy)' },
-              { top: 110, w: 120, rot: 0, delay: 1.1, color: 'var(--color-amber)' },
-              { top: 200, w: 150, rot: -36.87, delay: 2.2, color: 'var(--color-navy)' },
-            ].map((l, i) => (
-              <div
-                key={i}
-                className="absolute left-0 h-px origin-left"
-                style={{
-                  top: l.top,
-                  width: l.w,
-                  transform: `rotate(${l.rot}deg)`,
-                  background:
-                    'linear-gradient(90deg, rgba(51,54,110,0.10), rgba(51,54,110,0.45))',
-                }}
-              >
-                <span
-                  className="psyc-travel absolute top-1/2 left-0 h-[5px] w-[5px] rounded-full"
-                  style={{
-                    background: l.color,
-                    '--psyc-run': `${l.w}px`,
-                    animationDelay: `${l.delay}s`,
-                  }}
-                />
-              </div>
-            ))}
-          </div>
-
-          <div className="relative flex h-[220px] items-center justify-center">
-            <span className="psyc-ring absolute h-[104px] w-[104px] rounded-full border border-navy/35" />
-            <span
-              className="psyc-ring absolute h-[104px] w-[104px] rounded-full border border-navy/25"
-              style={{ animationDelay: '1.7s' }}
-            />
-            <span
-              className="relative flex h-[104px] w-[104px] flex-col items-center justify-center gap-1 rounded-full border border-line bg-white"
-              style={{ boxShadow: '0 18px 34px -24px rgba(23,26,34,0.55)' }}
-            >
-              <span className="psyc-eyebrow text-[9.5px]">Level</span>
-              <span
-                className="font-display text-2xl tracking-[-0.4px]"
-                style={{ color: 'var(--color-status-mild)' }}
-              >
-                Mild
-              </span>
-              <span className="font-mono text-[10px] text-muted">conf 0.47</span>
-            </span>
-          </div>
-        </div>
-
-        <div className="flex flex-wrap gap-2 border-t border-line-2 pt-[18px]">
-          {LEVELS.map((l) => (
-            <span
-              key={l.name}
-              className="flex items-center gap-[7px] rounded-full border px-3 py-1.5 text-[12.5px]"
-              style={{ borderColor: 'var(--color-line)', color: 'var(--color-muted)' }}
-            >
-              <span className="h-1.5 w-1.5 rounded-full" style={{ background: l.color }} />
-              {l.name}
-            </span>
-          ))}
-        </div>
-      </div>
+      <HeroSlideshow />
     </section>
   )
 }

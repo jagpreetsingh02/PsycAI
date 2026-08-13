@@ -151,6 +151,37 @@ body {
     0 2px 6px -4px rgba(23, 26, 34, 0.18);
 }
 
+/* Range sliders — the browser default fights the rest of the type system. */
+.psyc-range {
+  appearance: none;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--color-line-2);
+  outline: none;
+}
+.psyc-range::-webkit-slider-thumb {
+  appearance: none;
+  width: 20px;
+  height: 20px;
+  border-radius: 999px;
+  background: var(--color-navy);
+  border: 3px solid var(--color-surface);
+  box-shadow: 0 2px 8px -2px rgba(23, 26, 34, 0.5);
+  cursor: pointer;
+  transition: transform 150ms ease;
+}
+.psyc-range::-webkit-slider-thumb:hover {
+  transform: scale(1.15);
+}
+.psyc-range::-moz-range-thumb {
+  width: 20px;
+  height: 20px;
+  border-radius: 999px;
+  background: var(--color-navy);
+  border: 3px solid var(--color-surface);
+  cursor: pointer;
+}
+
 .psyc-eyebrow {
   font-family: var(--font-mono);
   font-size: 10.5px;

@@ -1,18 +1,19 @@
-// STAGE 3b — the Evidence sheet.
-//
-// SHAP and Grad-CAM are still 501 on the backend, so each block renders a
-// "pending" state rather than an error. The feature table and the tabular-vs-
-// fusion comparison are real today.
+// STAGE 3b — the Evidence sheet, rendered entirely from the /assess payload.
 
 import { AnimatePresence, motion } from 'motion/react'
 import { STATUS_COLOR, prettyStatus } from '../lib/constants'
 
-function Pending({ children }) {
-  return (
-    <p className="rounded-xl border border-dashed border-line-3 bg-surface-2 px-4 py-3 font-mono text-[11.5px] leading-relaxed text-faint">
-      {children}
-    </p>
-  )
+const SOURCE_LABEL = {
+  measured: 'measured',
+  static_proxy: 'estimated',
+  imputed: 'imputed',
+  self_reported: 'self-reported',
+}
+const SOURCE_COLOR = {
+  measured: 'var(--color-status-healthy)',
+  static_proxy: 'var(--color-status-mild)',
+  imputed: 'var(--color-faint)',
+  self_reported: 'var(--color-navy)',
 }
 
 function Section({ title, children }) {
@@ -24,7 +25,12 @@ function Section({ title, children }) {
   )
 }
 
-export default function EvidencePanel({ show, onClose, features, tabular, fusion, shap, gradcam }) {
+export default function EvidencePanel({ show, onClose, payload }) {
+  const shap = payload?.explainability?.top_shap ?? []
+  const provenance = payload?.feature_provenance ?? {}
+  const ev = payload?.evidence_streams ?? {}
+  const maxShap = Math.max(...shap.map((s) => Math.abs(s.value)), 1e-6)
+
   return (
     <AnimatePresence>
       {show && (
@@ -49,104 +55,125 @@ export default function EvidencePanel({ show, onClose, features, tabular, fusion
             </div>
 
             <Section title="Feature importance (SHAP)">
-              {shap?.length ? (
+              {shap.length ? (
                 <div className="space-y-2">
-                  {shap.slice(0, 8).map(({ feature, value }) => (
-                    <div key={feature} className="flex items-center gap-3">
-                      <span className="w-40 shrink-0 truncate font-mono text-[11px] text-muted">
-                        {feature}
+                  {shap.map((s) => (
+                    <div key={s.feature} className="flex items-center gap-2.5">
+                      <span className="w-36 shrink-0 truncate font-mono text-[10.5px] text-muted">
+                        {s.feature}
                       </span>
-                      <div className="h-2 flex-1 overflow-hidden rounded-full bg-line-2">
-                        <div
-                          className="h-full rounded-full"
+                      <span className="h-2 flex-1 overflow-hidden rounded-full bg-line-2">
+                        <span
+                          className="block h-full rounded-full"
                           style={{
-                            width: `${Math.min(100, Math.abs(value) * 100)}%`,
-                            background: value >= 0 ? 'var(--color-navy)' : 'var(--color-amber)',
+                            width: `${(Math.abs(s.value) / maxShap) * 100}%`,
+                            background:
+                              s.value >= 0 ? 'var(--color-navy)' : 'var(--color-amber)',
                           }}
                         />
-                      </div>
-                      <span className="w-10 text-right font-mono text-[11px] text-muted">
-                        {value.toFixed(2)}
+                      </span>
+                      <span className="w-12 text-right font-mono text-[10.5px] text-ink">
+                        {s.value >= 0 ? '+' : ''}
+                        {s.value.toFixed(3)}
                       </span>
                     </div>
                   ))}
                 </div>
               ) : (
-                <Pending>
-                  /explain/shap is not implemented yet (501). Per-feature
-                  contributions will appear here once the endpoint ships.
-                </Pending>
+                <p className="font-mono text-[11px] text-faint">
+                  {payload?.explainability?.shap_error ?? 'No SHAP values returned.'}
+                </p>
               )}
             </Section>
 
-            <Section title="Facial attribution (Grad-CAM)">
-              {gradcam ? (
-                <img
-                  src={`data:image/png;base64,${gradcam}`}
-                  alt="Grad-CAM attribution overlay"
-                  className="w-full rounded-xl border border-line"
-                />
-              ) : (
-                <Pending>
-                  /explain/gradcam is not implemented yet (501). Requires an
-                  uploaded face image.
-                </Pending>
-              )}
-            </Section>
+            {(ev.facial_expert || ev.speech_expert) && (
+              <Section title="Corroborating experts">
+                <div className="space-y-2">
+                  {[
+                    ['Face', ev.facial_expert],
+                    ['Speech', ev.speech_expert],
+                  ].map(([label, x]) =>
+                    x && !x.error ? (
+                      <div
+                        key={label}
+                        className="rounded-xl border border-line bg-surface-2 px-3.5 py-2.5 font-mono text-[11px]"
+                      >
+                        <span className="text-muted">{label}:</span>{' '}
+                        <span className="text-ink">{x.emotion}</span> →{' '}
+                        <span className="text-ink">{prettyStatus(x.stress_level)}</span>{' '}
+                        <span className="text-faint">
+                          ({(x.confidence * 100).toFixed(0)}%)
+                        </span>
+                      </div>
+                    ) : null,
+                  )}
+                </div>
+                <p className="mt-2 font-mono text-[10px] leading-relaxed text-faint">
+                  Trained on separate, unlinked datasets. Supporting evidence only —
+                  never inputs to the fusion model.
+                </p>
+              </Section>
+            )}
 
-            <Section title="Model comparison">
-              <div className="overflow-hidden rounded-xl border border-line">
-                <table className="w-full font-mono text-[11.5px]">
-                  <thead>
-                    <tr className="border-b border-line bg-surface-2 text-faint">
-                      <th className="p-2 text-left font-normal">Model</th>
-                      <th className="p-2 text-left font-normal">Class</th>
-                      <th className="p-2 text-right font-normal">Conf</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {[
-                      ['Fusion (MTL)', fusion],
-                      ['Tabular (GBM)', tabular],
-                    ].map(([name, m]) =>
-                      m ? (
+            {payload?.baseline_tabular && (
+              <Section title="Model comparison">
+                <div className="overflow-hidden rounded-xl border border-line">
+                  <table className="w-full font-mono text-[11px]">
+                    <tbody>
+                      {[
+                        ['Fusion (MTL)', payload.primary_assessment.mental_health_status,
+                         payload.primary_assessment.confidence],
+                        ['Tabular (GBM)', payload.baseline_tabular.predicted_class,
+                         payload.baseline_tabular.confidence],
+                      ].map(([name, cls, conf]) => (
                         <tr key={name} className="border-b border-line-2 last:border-0">
                           <td className="p-2 text-muted">{name}</td>
-                          <td
-                            className="p-2"
-                            style={{ color: STATUS_COLOR[m.predicted_class] }}
-                          >
-                            {prettyStatus(m.predicted_class)}
+                          <td className="p-2" style={{ color: STATUS_COLOR[cls] }}>
+                            {prettyStatus(cls)}
                           </td>
                           <td className="p-2 text-right text-ink">
-                            {(m.confidence * 100).toFixed(0)}%
+                            {(conf * 100).toFixed(0)}%
                           </td>
                         </tr>
-                      ) : null,
-                    )}
-                  </tbody>
-                </table>
-              </div>
-              <p className="mt-2 font-mono text-[10.5px] leading-relaxed text-faint">
-                Two independently trained models over the same 18 features.
-                Disagreement is itself evidence — treat a split as low certainty.
-              </p>
-            </Section>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                <p className="mt-2 font-mono text-[10px] leading-relaxed text-faint">
+                  Two independently trained models over the same 18 features.
+                  Disagreement means low certainty.
+                </p>
+              </Section>
+            )}
 
-            <Section title="Input features">
-              <div className="max-h-48 space-y-1 overflow-y-auto rounded-xl border border-line bg-surface-2 p-3 font-mono text-[11px]">
-                {Object.entries(features ?? {}).map(([k, v]) => (
-                  <div key={k} className="flex justify-between gap-3">
-                    <span className="truncate text-muted">{k}</span>
-                    <span className="shrink-0 text-ink">{Number(v).toFixed(2)}</span>
+            <Section title={`All 18 inputs — ${payload?.imputed_features?.length ?? 0} imputed`}>
+              <div className="max-h-56 space-y-1.5 overflow-y-auto rounded-xl border border-line bg-surface-2 p-3 font-mono text-[10.5px]">
+                {Object.entries(provenance).map(([name, p]) => (
+                  <div key={name} className="flex items-baseline justify-between gap-2">
+                    <span className="truncate text-muted">{name}</span>
+                    <span className="flex shrink-0 items-baseline gap-2">
+                      <span className="text-ink">{p.value}</span>
+                      <span
+                        className="w-[64px] text-right text-[9px] tracking-[0.04em] uppercase"
+                        style={{ color: SOURCE_COLOR[p.source] ?? 'var(--color-faint)' }}
+                      >
+                        {SOURCE_LABEL[p.source] ?? p.source}
+                      </span>
+                    </span>
                   </div>
                 ))}
               </div>
             </Section>
 
+            {payload?.notes?.length > 0 && (
+              <p className="mb-4 font-mono text-[10px] leading-relaxed text-faint">
+                {payload.notes.join(' · ')}
+              </p>
+            )}
+
             <button
               onClick={onClose}
-              className="mt-2 w-full cursor-pointer rounded-full border border-line-3 py-2.5 text-sm font-medium text-ink transition hover:bg-surface-2"
+              className="mt-2 w-full cursor-pointer rounded-full border border-line-3 py-2.5 text-sm font-medium transition hover:bg-surface-2"
             >
               Close
             </button>

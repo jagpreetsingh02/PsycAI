@@ -54,8 +54,6 @@ export const predictFusion = (features) => postJson('/predict/fusion', { feature
 export const generateReport = (assessment, evidence) =>
   postJson('/report', { assessment, evidence })
 
-// Stubbed on the backend today — these resolve to an ApiError with
-// notImplemented = true, which the Evidence panel renders as a pending state.
 export const explainShap = (features) => postJson('/explain/shap', { features })
 
 export const explainGradcam = (file) => {
@@ -63,3 +61,24 @@ export const explainGradcam = (file) => {
   form.append('file', file)
   return request('/explain/gradcam', { method: 'POST', body: form })
 }
+
+/**
+ * Vision extraction. Pass one frame for a still, or a burst plus the wall-clock
+ * seconds it spans — only a burst can yield a *measured* blink rate.
+ */
+export const extractVision = (blobs, durationS) => {
+  const form = new FormData()
+  blobs.forEach((b, i) => form.append('files', b, `frame${i}.png`))
+  if (durationS != null) form.append('duration_s', String(durationS))
+  return request('/extract/vision', { method: 'POST', body: form })
+}
+
+export const extractAudio = (blob) => {
+  const form = new FormData()
+  form.append('file', blob, 'clip.wav')
+  return request('/extract/audio', { method: 'POST', body: form })
+}
+
+/** The orchestrator: collected features + extraction results -> full payload. */
+export const assess = ({ features, vision, audio, includeReport = true }) =>
+  postJson('/assess', { features, vision, audio, include_report: includeReport })
