@@ -72,6 +72,27 @@ class AssessRequest(BaseModel):
     include_report: bool = True
 
 
+# The gate reports its weights over evidence *sources* — the self-report anchor,
+# the face expert, the speech expert — while feature_catalog groups features by
+# sensor *family*. Both vocabularies are meaningful, but a feature has to be
+# tagged in the gate's terms or the UI cannot join a marker to the weight it
+# contributed to. Without this, the same marker landed in a different bucket
+# depending only on whether it was supplied or imputed.
+CANONICAL_MODALITY = {
+    "behavioral": "behavioral_physiological",
+    "physiological": "behavioral_physiological",
+    "behavioral_physiological": "behavioral_physiological",
+    "acoustic": "speech",
+    "speech": "speech",
+    "facial": "facial",
+}
+
+
+def _canonical_modality(group: str | None) -> str | None:
+    """Map a sensor family onto the evidence source the gate weights."""
+    return CANONICAL_MODALITY.get(group, group)
+
+
 def _provenance(source: dict[str, Any] | None, modality: str) -> dict[str, Any]:
     """Lift {name: {value, source, ...}} out of an extraction payload."""
     out: dict[str, Any] = {}
@@ -99,7 +120,7 @@ def assess(payload: AssessRequest) -> dict[str, Any]:
     #    can be assembled from them.
     provenance: dict[str, Any] = {}
     provenance.update(_provenance(payload.vision, "facial"))
-    provenance.update(_provenance(payload.audio, "acoustic"))
+    provenance.update(_provenance(payload.audio, "speech"))
     for name, value in payload.context_features.items():
         provenance[name] = {
             "value": value,
@@ -136,7 +157,7 @@ def assess(payload: AssessRequest) -> dict[str, Any]:
                     "value": round(row[name], 4),
                     "source": "imputed",
                     "detail": "Not provided — filled with the training mean.",
-                    "modality": _group_of(name),
+                    "modality": _canonical_modality(_group_of(name)),
                 },
             )
         try:

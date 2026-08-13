@@ -38,7 +38,6 @@ function useGroups(payload) {
       (payload?.explainability?.shap ?? []).map((s) => [s.feature, s.value]),
     )
     const weights = payload?.evidence_streams?.modality_weights ?? {}
-    const present = payload?.evidence_streams?.modalities_present ?? {}
 
     const byModality = {}
     for (const [name, p] of Object.entries(provenance)) {
@@ -58,7 +57,10 @@ function useGroups(payload) {
       .map(([modality, rows]) => ({
         modality,
         weight: weights[modality] ?? 0,
-        provided: present[modality] !== false,
+        // Derived from the rows rather than read from the payload: a group
+        // counts as provided only if something in it was actually supplied or
+        // measured. An all-imputed group must not read as collected evidence.
+        provided: rows.some((r) => r.source !== 'imputed'),
         rows: rows.sort((a, b) => Math.abs(b.shap) - Math.abs(a.shap)),
       }))
       .sort((a, b) => b.weight - a.weight)
