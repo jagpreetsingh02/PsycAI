@@ -166,6 +166,22 @@ def _landmarker():
     return _LANDMARKER
 
 
+def warm_landmarker() -> None:
+    """Build the FaceLandmarker now, at startup, instead of on the first request.
+
+    Building it is what pulls in mediapipe's own matplotlib + opencv-contrib
+    dependencies — mediapipe requires both unconditionally, regardless of
+    what this app imports itself. Deferred lazily, that one-time import
+    spike landed inside a live request that also needed room for the
+    tabular model, LightGBM and a Groq call — enough to cross Render's
+    512MB free-tier cap and get the process OOM-killed mid-request. Paying
+    the cost once at boot, before the health check routes any traffic, is
+    strictly better than paying it during a request that has to share the
+    ceiling with everything else already running.
+    """
+    _landmarker()
+
+
 def _decode(image_bytes: bytes) -> np.ndarray:
     import cv2
 

@@ -20,6 +20,7 @@ from .config import (
     DISCLAIMER,
 )
 from .routers import assess, explain, extract, guide, health, metrics, predict, report
+from .services.extraction import warm_landmarker
 from .services.registry import registry
 
 logging.basicConfig(
@@ -34,6 +35,11 @@ async def lifespan(app: FastAPI):
     registry.load_all()
     loaded = [k for k, v in registry.status().items() if v["loaded"]]
     log.info("startup complete — models loaded: %s", ", ".join(loaded) or "none")
+    try:
+        warm_landmarker()
+        log.info("  landmarker loaded")
+    except Exception as exc:  # noqa: BLE001 - degrade, don't crash
+        log.warning("  landmarker FAILED: %s", exc)
     yield
     log.info("shutdown")
 

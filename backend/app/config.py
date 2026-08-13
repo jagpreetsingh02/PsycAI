@@ -13,6 +13,13 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
+# mediapipe imports matplotlib unconditionally (it's one of mediapipe's own
+# dependencies, not ours). Left unset, matplotlib probes for a GUI backend
+# (Qt/Tk) on import — extra native libraries this headless API never needs.
+# Must be set before that first import happens anywhere in the process, so
+# this sits at the top of the module FastAPI's entrypoint imports first.
+os.environ.setdefault("MPLBACKEND", "Agg")
+
 # backend/app/config.py -> backend/
 BACKEND_DIR = Path(__file__).resolve().parent.parent
 
