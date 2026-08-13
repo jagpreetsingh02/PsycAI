@@ -82,3 +82,23 @@ export const extractAudio = (blob) => {
 /** The orchestrator: collected features + extraction results -> full payload. */
 export const assess = ({ features, vision, audio, includeReport = true }) =>
   postJson('/assess', { features, vision, audio, include_report: includeReport })
+
+// ---------------------------------------------------------------------------
+// The three Groq-proxied guide endpoints. The browser never holds the API key,
+// never names a model, and never sends a system prompt — the backend owns the
+// persona. All three answer 503 when GROQ_API_KEY is unset and 429 when the
+// per-IP window is exhausted; callers fall back to static copy rather than
+// surfacing an error.
+// ---------------------------------------------------------------------------
+
+/** One conversational turn from the guide. `messages` is user/assistant only. */
+export const chatWithGuide = (messages, context) =>
+  postJson('/chat', { messages, context })
+
+/** Plain-language explanation of one of the 18 parameters, for its "i" button. */
+export const fetchTooltip = (feature, value) =>
+  postJson('/tooltip', { feature, value: value ?? null })
+
+/** The empathetic, user-facing read of a finished assessment. */
+export const fetchReportSummary = ({ assessment, evidence, parameters }) =>
+  postJson('/report-summary', { assessment, evidence, parameters })

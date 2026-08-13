@@ -13,7 +13,7 @@ const DEMO_MODALITY = [
   { name: 'acoustic', pct: 16, color: 'var(--color-mod-acoustic)' },
 ]
 
-function SlideFlow() {
+function SlideFlow({ highlight }) {
   const steps = [
     { n: '01', t: 'Self-report', d: 'Sleep and social rhythm' },
     { n: '02', t: 'Device signals', d: 'Wearables + a live typing test' },
@@ -22,21 +22,32 @@ function SlideFlow() {
   ]
   return (
     <div className="space-y-2.5">
-      {steps.map((s, i) => (
-        <motion.div
-          key={s.n}
-          className="flex items-center gap-3 rounded-xl border border-line bg-surface-2 px-3.5 py-2.5"
-          initial={{ opacity: 0, x: -14 }}
-          animate={{ opacity: 1, x: 0 }}
-          transition={{ delay: 0.09 * i, duration: 0.45 }}
-        >
-          <span className="font-mono text-[10px] tracking-[0.12em] text-amber">{s.n}</span>
-          <span className="flex-1">
-            <span className="block text-[13.5px] font-medium text-ink">{s.t}</span>
-            <span className="block font-mono text-[10.5px] text-faint">{s.d}</span>
-          </span>
-        </motion.div>
-      ))}
+      {steps.map((s, i) => {
+        const on = highlight === i
+        return (
+          <motion.div
+            key={s.n}
+            className="flex items-center gap-3 rounded-xl border px-3.5 py-2.5"
+            initial={{ opacity: 0, x: -14 }}
+            animate={{
+              opacity: highlight == null || on ? 1 : 0.42,
+              x: 0,
+              scale: on ? 1.02 : 1,
+            }}
+            transition={{ delay: highlight == null ? 0.09 * i : 0, duration: 0.4 }}
+            style={{
+              borderColor: on ? 'var(--color-amber)' : 'var(--color-line)',
+              background: on ? 'rgba(217,138,61,0.07)' : 'var(--color-surface-2)',
+            }}
+          >
+            <span className="font-mono text-[10px] tracking-[0.12em] text-amber">{s.n}</span>
+            <span className="flex-1">
+              <span className="block text-[13.5px] font-medium text-ink">{s.t}</span>
+              <span className="block font-mono text-[10.5px] text-muted">{s.d}</span>
+            </span>
+          </motion.div>
+        )
+      })}
     </div>
   )
 }
@@ -153,18 +164,32 @@ const SLIDES = [
   { id: 'why', eyebrow: 'Why multimodal', title: 'One signal is not enough.', body: SlideWhy },
 ]
 
-export default function HeroSlideshow() {
+// While the guide narrates "How it works", the panel stops cycling and follows
+// her: each tour step maps to the slide that illustrates what she is saying,
+// and the four wizard steps additionally highlight their row in SlideFlow.
+const TOUR_SLIDE = [2, 0, 0, 0, 0, 1, 3]
+const TOUR_FLOW_ROW = [null, 0, 1, 2, 3, null, null]
+
+export default function HeroSlideshow({ tourStep }) {
   const [index, setIndex] = useState(0)
   const [paused, setPaused] = useState(false)
 
+  const touring = typeof tourStep === 'number'
+  const shown = touring ? (TOUR_SLIDE[tourStep] ?? 0) : index
+  const highlight = touring ? TOUR_FLOW_ROW[tourStep] : null
+
   useEffect(() => {
-    if (paused) return
+    if (paused || touring) return
     const t = setTimeout(() => setIndex((i) => (i + 1) % SLIDES.length), 5200)
     return () => clearTimeout(t)
-  }, [index, paused])
+  }, [index, paused, touring])
 
-  const slide = SLIDES[index]
+  const slide = SLIDES[shown]
   const Body = slide.body
+
+  let footer = `${shown + 1} / ${SLIDES.length}`
+  if (touring) footer = 'following your guide'
+  else if (paused) footer = 'paused'
 
   return (
     <div
@@ -180,8 +205,8 @@ export default function HeroSlideshow() {
             className="h-1.5 w-1.5 rounded-full"
             style={{ background: 'var(--color-amber)', opacity: paused ? 0.35 : 1 }}
           />
-          <span className="font-mono text-[10px] tracking-[0.1em] text-faint uppercase">
-            Demo data
+          <span className="font-mono text-[10px] tracking-[0.1em] text-muted uppercase">
+            {touring ? 'Guided tour' : 'Demo data'}
           </span>
         </span>
       </div>
@@ -198,7 +223,7 @@ export default function HeroSlideshow() {
             <h3 className="mb-4 font-display text-[22px] tracking-[-0.4px] text-ink">
               {slide.title}
             </h3>
-            <Body />
+            <Body highlight={highlight} />
           </motion.div>
         </AnimatePresence>
       </div>
@@ -208,19 +233,20 @@ export default function HeroSlideshow() {
           {SLIDES.map((s, i) => (
             <button
               key={s.id}
+              type="button"
+              disabled={touring}
               onClick={() => setIndex(i)}
               aria-label={`Slide ${i + 1}`}
-              className="h-1.5 cursor-pointer rounded-full transition-all"
+              className="h-1.5 rounded-full transition-all disabled:cursor-not-allowed"
               style={{
-                width: i === index ? 20 : 6,
-                background: i === index ? 'var(--color-navy)' : 'var(--color-line-3)',
+                width: i === shown ? 20 : 6,
+                background: i === shown ? 'var(--color-navy)' : 'var(--color-line-3)',
+                cursor: touring ? 'default' : 'pointer',
               }}
             />
           ))}
         </div>
-        <span className="font-mono text-[10px] text-faint">
-          {paused ? 'paused' : `${index + 1} / ${SLIDES.length}`}
-        </span>
+        <span className="font-mono text-[10px] text-muted">{footer}</span>
       </div>
     </div>
   )

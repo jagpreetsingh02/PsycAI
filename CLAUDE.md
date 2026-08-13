@@ -99,6 +99,22 @@ psyc-ai/
 - `POST /report` — structured evidence → Groq clinician-style narrative
 - `GET  /metrics` — serve the metrics JSONs for a model-card page
 
+### Groq proxy (the guide) — `app/routers/guide.py`
+User-facing language, all behind the same server-side persona. The browser
+never holds the key, names a model, or supplies a system prompt.
+- `POST /api/chat` — mascot guide conversation (user/assistant turns + UI context)
+- `POST /api/tooltip` — one of the 18 feature names → plain-language explanation
+- `POST /api/report-summary` — assessment + evidence + top parameters →
+  empathetic, user-facing summary (distinct from `/report`, which writes for a
+  clinician)
+
+Each is mounted at both `/x` and `/api/x`: the Vite dev proxy strips `/api`, so
+the browser's `/api/chat` lands on `/chat`, while the alias keeps the literal
+paths reachable when the backend is called directly. Guards: pydantic length
+caps, `system` rejected as a transcript role, and a per-IP sliding-window rate
+limit. Missing key or upstream failure → 503; limit exhausted → 429. Callers
+fall back to static copy rather than surfacing an error.
+
 ## Build order (backend, incremental — test each before the next)
 scaffold + load artifacts on startup → `/health` + `/predict/tabular` →
 `/predict/fusion` → `/predict/face` + `/explain/gradcam` → `/predict/speech` →

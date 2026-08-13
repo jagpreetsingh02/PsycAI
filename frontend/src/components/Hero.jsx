@@ -2,8 +2,12 @@ import HeroSlideshow from './HeroSlideshow'
 
 // The hero, rebuilt as React from PsycAI Hero.html — same type scale, copy,
 // signal-convergence panel and travelling-dot animation.
+//
+// "How it works" used to be `<a href="#how">`, pointing at an anchor that has
+// never existed on this page — the click did nothing. It now hands the tour to
+// the guide, who narrates it in the bubble while the slideshow follows along.
 
-export default function Hero({ onStart }) {
+export default function Hero({ onStart, onTour, tourStep }) {
   return (
     <section className="relative z-10 mx-auto grid max-w-[1240px] items-center gap-12 px-6 pt-[68px] pb-[120px] sm:px-10 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)] lg:gap-[72px]">
       <div className="max-w-[620px]">
@@ -33,18 +37,20 @@ export default function Hero({ onStart }) {
           style={{ animationDelay: '0.4s' }}
         >
           <button
+            type="button"
             onClick={onStart}
             className="cursor-pointer rounded-full bg-navy px-[34px] py-[17px] text-[15px] font-medium text-white transition hover:scale-[1.03] hover:bg-navy-dark"
             style={{ boxShadow: '0 14px 28px -16px rgba(23,26,34,0.6)' }}
           >
             Start assessment
           </button>
-          <a
-            href="#how"
-            className="flex items-center gap-2.5 rounded-full border border-line-3 bg-white/70 px-7 py-4 text-[15px] text-ink transition hover:scale-[1.03] hover:border-navy hover:bg-white"
+          <button
+            type="button"
+            onClick={onTour}
+            className="flex cursor-pointer items-center gap-2.5 rounded-full border border-line-3 bg-white/70 px-7 py-4 text-[15px] text-slate-900 transition hover:scale-[1.03] hover:border-navy hover:bg-white"
           >
             How it works <span className="text-[13px] text-muted">→</span>
-          </a>
+          </button>
         </div>
 
         <div
@@ -58,7 +64,7 @@ export default function Hero({ onStart }) {
         </div>
       </div>
 
-      <HeroSlideshow />
+      <HeroSlideshow tourStep={tourStep} />
     </section>
   )
 }

@@ -19,7 +19,7 @@ from .config import (
     CORS_ORIGINS,
     DISCLAIMER,
 )
-from .routers import assess, explain, extract, health, metrics, predict, report
+from .routers import assess, explain, extract, guide, health, metrics, predict, report
 from .services.registry import registry
 
 logging.basicConfig(
@@ -60,6 +60,14 @@ app.include_router(assess.router)
 app.include_router(explain.router)
 app.include_router(report.router)
 app.include_router(metrics.router)
+
+# The guide endpoints are mounted twice on purpose. The Vite dev server proxies
+# /api/* to the backend and strips the prefix, so the browser's /api/chat lands
+# on /chat here; the /api alias makes the same routes reachable at the literal
+# paths when the backend is called directly (curl, another origin, prod behind a
+# path-preserving proxy). Same handlers, one OpenAPI entry.
+app.include_router(guide.router)
+app.include_router(guide.router, prefix="/api", include_in_schema=False)
 
 
 @app.get("/", tags=["system"])

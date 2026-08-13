@@ -6,6 +6,8 @@ import { motion } from 'motion/react'
 import ClassificationCard from '../components/ClassificationCard'
 import SeverityGauges from '../components/SeverityGauges'
 import ModalityBar from '../components/ModalityBar'
+import NarrativeSummary from '../components/NarrativeSummary'
+import ParameterDashboard from '../components/ParameterDashboard'
 import EvidencePanel from '../components/EvidencePanel'
 import ReportModal from '../components/ReportModal'
 
@@ -50,6 +52,10 @@ export default function Results({ payload, onRestart }) {
       <motion.div {...stage(0.6)} className="border-t border-line-2">
         <ModalityBar payload={payload} />
       </motion.div>
+
+      <NarrativeSummary payload={payload} />
+
+      <ParameterDashboard payload={payload} />
 
       {imputed.length > 0 && (
         <motion.p

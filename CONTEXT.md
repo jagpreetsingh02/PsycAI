@@ -238,8 +238,11 @@ router yet. **No `localStorage`/`sessionStorage` anywhere** — a CLAUDE.md rule
 | `hooks/useTypingTest.js` | measures WPM from keystrokes — never user-entered |
 | `hooks/useMediaCapture.js` | `useWebcam` / `useMicrophone`, readable permission errors |
 | `components/EvidenceTrigger.jsx` | reusable popover; any metric → its real parameters + SHAP |
-| `components/Mascot.jsx` | "Iris", one contextual line per step, dismissible |
-| `components/HeroSlideshow.jsx` | **the only place mock data is allowed** — labelled "Demo data" |
+| `components/Mascot.jsx` | the guide — docked female avatar, per-step line, "How it works" tour, chat via `/api/chat` |
+| `components/InfoButton.jsx` | the parameter "i" button; explanation via `/api/tooltip`, static fallback |
+| `components/ParameterDashboard.jsx` | all 18 parameters by modality — value, provenance, SHAP influence |
+| `components/NarrativeSummary.jsx` | the user-facing read of the result, via `/api/report-summary` |
+| `components/HeroSlideshow.jsx` | **the only place mock data is allowed** — labelled "Demo data"; follows the guide during the tour |
 
 Design tokens (`src/index.css`, `@theme`) are lifted from `PsycAI Hero.html`:
 Newsreader display, IBM Plex Sans body, IBM Plex Mono for every number, navy

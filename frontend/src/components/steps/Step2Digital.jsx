@@ -6,6 +6,7 @@
 import { useEffect } from 'react'
 import { motion } from 'motion/react'
 import { useTypingTest } from '../../hooks/useTypingTest'
+import InfoButton from '../InfoButton'
 
 const FIELDS = [
   { key: 'Daily_App_Usage_Min', label: 'Daily app usage', unit: 'min', min: 0, max: 900 },
@@ -64,7 +65,10 @@ export default function Step2Digital({ values, onChange, typingWpm, onTypingWpm 
         <div className="grid gap-2.5 sm:grid-cols-2">
           {FIELDS.map((f) => (
             <label key={f.key} className="flex items-center justify-between gap-3">
-              <span className="truncate text-[12.5px] text-muted">{f.label}</span>
+              <span className="flex min-w-0 items-center gap-1.5">
+                <span className="truncate text-[12.5px] text-slate-700">{f.label}</span>
+                <InfoButton feature={f.key} value={values[f.key]} align="left" />
+              </span>
               <span className="flex shrink-0 items-baseline gap-1">
                 <input
                   type="number"
@@ -91,9 +95,12 @@ export default function Step2Digital({ values, onChange, typingWpm, onTypingWpm 
 
       {/* ---- typing test ---- */}
       <div className="psyc-card p-5">
-        <div className="mb-1 flex items-baseline justify-between gap-3">
-          <span className="text-[15px] font-medium">Typing test</span>
-          <span className="font-mono text-[11px] text-faint">
+        <div className="mb-1 flex items-center justify-between gap-3">
+          <span className="flex items-center gap-2">
+            <span className="text-[15px] font-medium text-slate-900">Typing test</span>
+            <InfoButton feature="Typing_Speed_WPM" value={typingWpm} align="left" />
+          </span>
+          <span className="font-mono text-[11px] text-slate-500">
             measures Typing_Speed_WPM
           </span>
         </div>

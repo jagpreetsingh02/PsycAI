@@ -1,5 +1,7 @@
 // Step 1 — the two self-reported features, as 1-5 sliders.
 
+import InfoButton from '../InfoButton'
+
 const SLIDERS = [
   {
     key: 'Sleep_Quality',
@@ -24,13 +26,16 @@ export default function Step1SelfReport({ values, onChange }) {
         const v = Number(values[s.key] ?? 3)
         return (
           <div key={s.key} className="psyc-card p-5">
-            <div className="mb-1 flex items-baseline justify-between gap-3">
-              <label htmlFor={s.key} className="text-[15px] font-medium text-ink">
-                {s.label}
-              </label>
+            <div className="mb-1 flex items-center justify-between gap-3">
+              <span className="flex items-center gap-2">
+                <label htmlFor={s.key} className="text-[15px] font-medium text-slate-900">
+                  {s.label}
+                </label>
+                <InfoButton feature={s.key} value={v} align="left" />
+              </span>
               <span className="font-mono text-lg text-navy">{v.toFixed(0)}</span>
             </div>
-            <p className="mb-4 font-mono text-[10.5px] text-faint">{s.hint}</p>
+            <p className="mb-4 font-mono text-[10.5px] text-slate-500">{s.hint}</p>
 
             <input
               id={s.key}

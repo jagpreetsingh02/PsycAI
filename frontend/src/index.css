@@ -10,8 +10,13 @@
   --color-surface: #ffffff;
   --color-surface-2: #fbfcfe;
   --color-ink: #171a22;
-  --color-muted: #5b6273;
-  --color-faint: #a8aebd;
+  --color-muted: #4e5566; /* 7.3:1 on white */
+  /* `faint` was #a8aebd, which is 2.2:1 on white — well under the 4.5:1 floor,
+     and it carried real content (units, provenance chips, the eyebrow labels,
+     the disclaimer). Darkened to slate-500, 4.8:1, which still reads as the
+     quietest step in the ramp. Use --color-line-3 for hairlines that genuinely
+     should disappear; this token is for text. */
+  --color-faint: #64748b;
   --color-line: #e4e7ef;
   --color-line-2: #edf0f6;
   --color-line-3: #d9deea;
