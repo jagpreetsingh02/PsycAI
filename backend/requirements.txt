@@ -8,8 +8,15 @@ python-multipart==0.0.32        # multipart uploads for the media routes
 python-dotenv==1.2.2
 
 # --- model runtime -----------------------------------------------------
-torch==2.13.0
-torchvision==0.28.0             # efficientnet_b0 for the face expert
+# CPU-only wheels: the default PyPI build pulls the full CUDA stack
+# (nvidia-cudnn/cublas/nccl, cuda-toolkit — several GB) even though this app
+# only ever runs on CPU. That bloats both the build and, more importantly,
+# resident memory at import time — enough to blow past Render's free-tier
+# 512MB cap during model loading. --extra-index-url is additive, so PyPI is
+# still used for every other package.
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch==2.13.0+cpu
+torchvision==0.28.0+cpu         # efficientnet_b0 for the face expert
 numpy==2.5.1
 scikit-learn==1.9.0             # StandardScaler inside the .pkl bundles
 joblib==1.5.3                   # unpickles tabular_models.pkl / fusion_scalers.pkl
