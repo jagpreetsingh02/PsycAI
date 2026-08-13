@@ -99,12 +99,35 @@ def predict_speech(reg: ModelRegistry, wav_bytes: bytes) -> dict[str, Any]:
     }
 
 
+def _native_lgbm_contribs(classifier, scaled: "np.ndarray", n_features: int):
+    """Exact TreeSHAP straight from the LightGBM booster, or None if not LightGBM.
+
+    Preferred over the `shap` package purely for footprint: importing `shap`
+    drags in matplotlib, numba and llvmlite, which on top of torch and the four
+    loaded models pushed the container past a 512MB cap and got the process
+    OOM-killed mid-request. The booster computes the same TreeSHAP values with
+    no extra import at all.
+
+    LightGBM returns (n_samples, n_classes * (n_features + 1)), laid out class
+    major with each class's per-feature contributions followed by its expected
+    value; that trailing column is dropped here.
+    """
+    booster = getattr(classifier, "booster_", None)
+    if booster is None:
+        return None
+
+    raw = np.asarray(booster.predict(scaled, pred_contrib=True))
+    per_class = n_features + 1
+    if raw.ndim != 2 or raw.shape[1] % per_class:
+        return None  # unexpected layout — let the caller fall back
+    n_classes = raw.shape[1] // per_class
+    return raw.reshape(raw.shape[0], n_classes, per_class)[:, :, :n_features]
+
+
 def shap_contributions(
     reg: ModelRegistry, features: dict[str, float], predicted_class: str | None = None
 ) -> list[dict[str, Any]]:
     """Per-feature SHAP contributions from the GBM, for the predicted class."""
-    import shap
-
     bundle = reg.tabular
     assert bundle is not None
 
@@ -113,14 +136,23 @@ def shap_contributions(
     row = vectorize_features(features, names)
     scaled = bundle["scaler"].transform(row)
 
-    values = np.asarray(shap.TreeExplainer(bundle["classifier"]).shap_values(scaled))
-    # LightGBM multiclass gives (n, n_features, n_classes); older/binary layouts
-    # can differ, so collapse defensively rather than assuming one shape.
-    if values.ndim == 3:
+    values = _native_lgbm_contribs(bundle["classifier"], scaled, len(names))
+    if values is not None:
+        # (n, n_classes, n_features) -> the predicted class's row.
         col = class_order.index(predicted_class) if predicted_class in class_order else None
-        values = values[0, :, col] if col is not None else np.abs(values[0]).mean(axis=1)
+        values = values[0, col] if col is not None else np.abs(values[0]).mean(axis=0)
     else:
-        values = values[0]
+        # sklearn HistGradientBoosting artifacts still need the shap package.
+        import shap
+
+        values = np.asarray(shap.TreeExplainer(bundle["classifier"]).shap_values(scaled))
+        # LightGBM multiclass gives (n, n_features, n_classes); older/binary
+        # layouts can differ, so collapse defensively rather than assume one.
+        if values.ndim == 3:
+            col = class_order.index(predicted_class) if predicted_class in class_order else None
+            values = values[0, :, col] if col is not None else np.abs(values[0]).mean(axis=1)
+        else:
+            values = values[0]
 
     out = [
         {"feature": n, "value": round(float(v), 6), "input": round(float(features[n]), 4)}
