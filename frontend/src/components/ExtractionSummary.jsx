@@ -46,7 +46,10 @@ export default function ExtractionSummary({ result, kind }) {
             <div key={name} className="flex items-baseline justify-between gap-3">
               <span className="truncate font-mono text-[11px] text-muted">{name}</span>
               <span className="flex shrink-0 items-baseline gap-2">
-                <span className="font-mono text-[12px] text-ink">{f.value}</span>
+                <span className="font-mono text-[12px] text-ink">
+                  {f.value}
+                  {f.unit && <span className="ml-1 text-[9.5px] text-faint">{f.unit}</span>}
+                </span>
                 <span
                   className="rounded-full px-2 py-0.5 font-mono text-[9.5px] tracking-[0.06em] uppercase"
                   style={{

@@ -3,7 +3,7 @@
 // that wasn't collected.
 
 import { motion } from 'motion/react'
-import { MODALITY_COLOR, MODALITY_EMOJI } from '../lib/constants'
+import { MODALITY_COLOR, MODALITY_EMOJI, prettyModality } from '../lib/constants'
 import EvidenceTrigger from './EvidenceTrigger'
 
 export default function ModalityBar({ payload }) {
@@ -18,7 +18,7 @@ export default function ModalityBar({ payload }) {
       <div className="mb-4 flex items-baseline justify-between gap-3">
         <p className="psyc-eyebrow">Modality contribution</p>
         <p className="font-mono text-[10px] text-faint">
-          {Math.round((ev.coverage ?? 1) * 100)}% coverage
+          {payload.corroboration_note ?? ''}
         </p>
       </div>
 
@@ -30,11 +30,11 @@ export default function ModalityBar({ payload }) {
               key={mod}
               payload={payload}
               modality={mod}
-              title={`${mod} — ${(w * 100).toFixed(1)}% of the gate`}
+              title={`${prettyModality(mod)} — ${(w * 100).toFixed(1)}% of the weighting`}
               subtitle={
-                provided
-                  ? 'Parameters in this modality group'
-                  : 'Skipped — these values were imputed with training means'
+                mod === 'behavioral_physiological'
+                  ? 'The threshold classifier — the only stream that sets the status'
+                  : 'Expert vote, weighted by its own confidence'
               }
             >
               <motion.span
@@ -44,9 +44,8 @@ export default function ModalityBar({ payload }) {
                 transition={{ delay: 0.1 * i, duration: 0.5 }}
               >
                 <span className="text-lg leading-none">{MODALITY_EMOJI[mod] ?? '•'}</span>
-                <span className="w-24 shrink-0 text-left text-[13px] text-muted capitalize">
-                  {mod}
-                  {!provided && <span className="ml-1 text-faint">·imputed</span>}
+                <span className="w-32 shrink-0 text-left text-[13px] text-muted capitalize">
+                  {prettyModality(mod)}
                 </span>
                 <span className="h-3 flex-1 overflow-hidden rounded-full bg-line-2">
                   <motion.span

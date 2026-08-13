@@ -55,6 +55,7 @@ app.add_middleware(
 
 app.include_router(health.router)
 app.include_router(predict.router)
+app.include_router(predict.demo_router)
 app.include_router(extract.router)
 app.include_router(assess.router)
 app.include_router(explain.router)

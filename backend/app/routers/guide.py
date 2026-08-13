@@ -187,7 +187,7 @@ def tooltip(payload: TooltipRequest, request: Request) -> TooltipResponse:
     """A plain-language explanation of one parameter, for its "i" button."""
     _rate_limit(request)
     try:
-        feature = describe(payload.feature, registry.fusion_meta)
+        feature = describe(payload.feature)
     except KeyError as exc:
         raise HTTPException(
             404,
@@ -213,7 +213,7 @@ def report_summary(payload: ReportSummaryRequest, request: Request) -> ReportSum
     for p in payload.parameters:
         entry: dict[str, Any] = p.model_dump()
         try:
-            entry.update(describe(p.name, registry.fusion_meta))
+            entry.update(describe(p.name))
         except KeyError:
             # Not one of the 18 — pass it through unlabelled rather than 400ing
             # a whole summary over one stray row.

@@ -16,7 +16,7 @@ import { chatWithGuide } from '../api/client'
 export const MASCOT_LINES = {
   welcome:
     'Hi — I’m your guide. Four short steps and you’ll have a full screening. Ask me anything on the way.',
-  1: 'Start with how you’ve been feeling. Two sliders, no wrong answers.',
+  1: 'Start with how you’ve been feeling. These three scores set the result — the rest is context.',
   2: 'Now your device signals. Hit Sync for sample values, then take the typing test.',
   3: 'A face adds four more signals. A short recording beats a single photo.',
   4: 'Last one — read the line aloud so I can hear your pace and pitch.',
@@ -28,11 +28,11 @@ export const MASCOT_LINES = {
 // steps through at their own pace.
 export const TOUR = [
   'Let’s walk through it. PsycAI reads four kinds of signal and shows you exactly how each one shaped the result.',
-  'Step one is you: two sliders for sleep and social contact. That’s the only part that’s self-reported, and we label it as such.',
+  'Step one is you: three severity scores for depression, anxiety and stress. Their sum is scored against clinical cut-offs — that’s what decides your level.',
   'Step two is your device — wearable numbers, plus a typing test I actually measure while you type.',
   'Step three is your camera. A four-second burst gives me blink rate, head motion and how much your expression moves.',
   'Step four is your voice. One spoken line gives me pitch, pace and tone colour.',
-  'Then you get a stress classification, three severity scores, and a breakdown of which signals drove it — every number traceable.',
+  'Then you get your level, the scores behind it, and how much each stream weighed in — every number traceable.',
   'One thing I’ll always be straight about: this is screening support, not a diagnosis. Ready when you are.',
 ]
 

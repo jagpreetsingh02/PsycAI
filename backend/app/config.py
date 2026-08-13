@@ -16,7 +16,11 @@ from dotenv import load_dotenv
 # backend/app/config.py -> backend/
 BACKEND_DIR = Path(__file__).resolve().parent.parent
 
+# backend/.env wins, then the repo root. Loading both means a key placed at
+# either level is picked up — `load_dotenv` never overwrites an already-set
+# variable, so the more specific file takes precedence.
 load_dotenv(BACKEND_DIR / ".env")
+load_dotenv(BACKEND_DIR.parent / ".env")
 
 # The backend reads only from its own copy of the artifacts. It never imports
 # from, or reads out of, `ml/` — see CLAUDE.md "Conventions".

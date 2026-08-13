@@ -2,7 +2,7 @@
 //
 // Steps 3 and 4 call /extract/* as soon as media is captured, so the user sees
 // what was recovered before committing. The final step posts everything to
-// /assess, which assembles the 18-vector and imputes anything skipped.
+// /assess, which bins the D+A+S composite and folds in the expert votes.
 
 import { useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
@@ -21,7 +21,10 @@ const STEPS = [
 ]
 
 const HEADINGS = {
-  self: ['How have you been?', 'Two sliders. Nothing here is stored between sessions.'],
+  self: [
+    'How have you been?',
+    'The three severity scores decide the result; the two context sliders are recorded alongside them.',
+  ],
   digital: [
     'Device signals.',
     'Sync sample wearable values, then take the typing test — that one is measured.',
@@ -34,6 +37,13 @@ export default function Wizard({ onComplete, onStepChange }) {
   const [step, setStep] = useState(0)
   const [furthest, setFurthest] = useState(0)
   const [collected, setCollected] = useState({ Sleep_Quality: 3, Social_Engagement: 3 })
+  // The severity scores are the primary input — the threshold classifier bins
+  // their sum. Kept separate from the 18 contextual markers on purpose.
+  const [scores, setScores] = useState({
+    Depression_Score: 12,
+    Anxiety_Score: 8,
+    Stress_Score: 14,
+  })
   const [typingWpm, setTypingWpm] = useState(null)
   const [vision, setVision] = useState(null)
   const [audio, setAudio] = useState(null)
@@ -46,6 +56,8 @@ export default function Wizard({ onComplete, onStepChange }) {
     setFurthest((f) => Math.max(f, next))
     onStepChange?.(next + 1)
   }
+
+  const setScore = (key, value) => setScores((prev) => ({ ...prev, [key]: value }))
 
   const setField = (key, value) =>
     setCollected((prev) => {
@@ -63,15 +75,24 @@ export default function Wizard({ onComplete, onStepChange }) {
     setError(null)
     onStepChange?.('running')
     try {
-      const features = { ...collected }
+      const contextFeatures = { ...collected }
       if (typingWpm != null) {
         // Clamp to a humanly plausible range before it reaches the model. The
         // training column has mean ~53 / sd ~20, so an unclamped outlier (an
         // autofill, a paste, a script) lands tens of sigma out of distribution
         // and dominates the prediction for no good reason.
-        features.Typing_Speed_WPM = Math.min(200, Math.max(5, typingWpm))
+        contextFeatures.Typing_Speed_WPM = Math.min(200, Math.max(5, typingWpm))
       }
-      onComplete(await assess({ features, vision, audio }))
+      onComplete(
+        await assess({
+          depression: scores.Depression_Score,
+          anxiety: scores.Anxiety_Score,
+          stress: scores.Stress_Score,
+          contextFeatures,
+          vision,
+          audio,
+        }),
+      )
     } catch (err) {
       setError(err.message ?? 'Assessment failed.')
       setRunning(false)
@@ -79,7 +100,14 @@ export default function Wizard({ onComplete, onStepChange }) {
   }
 
   const body = {
-    0: <Step1SelfReport values={collected} onChange={setField} />,
+    0: (
+      <Step1SelfReport
+        values={collected}
+        scores={scores}
+        onChange={setField}
+        onScoreChange={setScore}
+      />
+    ),
     1: (
       <Step2Digital
         values={collected}

@@ -15,18 +15,22 @@ speech emotion, and behavioral / acoustic / physiological signals combined into:
 
 ```
 PsycAI/
-├── ml/                training scripts, notebooks, src/, artifacts/, reports/
-│   ├── artifacts/     trained weights + metadata (source of truth)
-│   ├── notebooks/
-│   ├── reports/
-│   └── src/models/
-├── backend/           FastAPI app
-│   ├── app/           models/, routers/, services/, utils/
-│   └── artifacts/     copy of ml/artifacts/ — the backend loads from here
-├── frontend/          React + Vite (added later)
-├── docs/              problem statement, dataset description, metrics, notes
-├── CLAUDE.md          project guide
-├── .gitignore
+├── ml/                       training + analysis
+│   ├── artifacts/            trained weights + metadata (source of truth)
+│   ├── reports/              DATA_AUDIT.md — why the 18 features carry no signal
+│   ├── data/                 source CSV (gitignored)
+│   ├── train_tabular.py
+│   ├── train_face_effnet.py
+│   ├── train_speech_cnn.py
+│   └── investigate_signal.py reproduces the data audit
+├── backend/                  FastAPI app
+│   ├── app/                  models/, routers/, services/, utils/
+│   ├── artifacts/            copy of ml/artifacts/ — the backend loads from here
+│   └── vendor/               MediaPipe face landmarker bundle
+├── frontend/                 React + Vite + Tailwind + Motion
+├── start.sh                  runs both services
+├── CLAUDE.md                 project guide
+├── CONTEXT.md                engineering context for new developers
 └── README.md
 ```
 
@@ -52,7 +56,10 @@ and the three-stage results flow, wired to the live endpoints.
 ## Run
 
 ```bash
-./start.sh              # both services; Ctrl+C stops everything
+./start.sh              # both services in the foreground; Ctrl+C stops
+./start.sh detach       # start in the background and return (survives closing the terminal)
+./start.sh stop         # stop a detached run
+./start.sh status       # what is listening right now
 ./start.sh backend      # backend only
 ./start.sh frontend     # frontend only
 ./start.sh --setup      # force dependency reinstall, then start
@@ -64,7 +71,7 @@ macOS), and downloads the 3.6 MB MediaPipe face-landmarker bundle. It also
 clears anything stale on ports 8000/5173 and waits for `/health` before starting
 the frontend.
 
-- app — <http://localhost:5173> (Vite binds to `localhost`, **not** `127.0.0.1`)
+- app — <http://localhost:5173> (also reachable on `127.0.0.1` and your LAN IP)
 - api — <http://127.0.0.1:8000/docs>
 
 Ports are overridable with `PSYCAI_BACKEND_PORT` / `PSYCAI_FRONTEND_PORT`.

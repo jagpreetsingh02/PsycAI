@@ -6,11 +6,13 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
 
-# A complete 18-feature row, used as the OpenAPI example for both tabular and
-# fusion requests. The source CSV is not shipped with the repo, so these values
-# are the real training-set feature means recovered from `feature_scaler.mean_`
-# in fusion_scalers.pkl — a genuine, in-distribution row rather than invented
-# numbers. Key order matches the artifacts' feature list.
+# The 18 behavioural/physiological markers. The three severity scores are NOT
+# in here — they are separate required fields on the request, because the user
+# supplies them directly rather than them being observed. The classifier
+# consumes all 21 together.
+#
+# Values are the real training-set means recovered from the tabular scaler, so
+# the example is a genuine in-distribution row rather than invented numbers.
 EXAMPLE_FEATURES: dict[str, float] = {
     "Sleep_Quality": 2.9931,
     "Social_Engagement": 2.9562,
@@ -34,65 +36,51 @@ EXAMPLE_FEATURES: dict[str, float] = {
 
 
 class FeatureRequest(BaseModel):
-    """The 18 numerical features, keyed by name.
+    """The 18 behavioural markers plus the three severity scores.
 
-    Keys are validated against the feature list carried by each artifact, so
-    ordering in the request body does not matter.
+    The retrained classifier takes 21 features: the original 18 plus
+    Depression/Anxiety/Stress. The scores arrive as their own required fields
+    rather than inside `features`, because they are user-entered rather than
+    observed, and keeping that boundary visible in the schema stops them from
+    being mistaken for measurements.
+
+    Keys inside `features` are matched by name, so their order does not matter —
+    the vector is assembled in the order stored in `tabular_models.pkl`.
     """
 
     model_config = ConfigDict(
-        json_schema_extra={"examples": [{"features": EXAMPLE_FEATURES}]}
+        json_schema_extra={
+            "examples": [
+                {
+                    "features": EXAMPLE_FEATURES,
+                    "depression_score": 19.1,
+                    "anxiety_score": 16.8,
+                    "stress_score": 23.2,
+                }
+            ]
+        }
     )
 
     features: dict[str, float] = Field(
         ...,
         description=(
-            "All 18 features by name. The exact list required is reported by "
-            "GET /health under `tabular.features` / `fusion.features`."
+            "The 18 behavioural/physiological markers by name. The full 21-name "
+            "list the model expects is reported by GET /health under "
+            "`tabular.features`."
         ),
     )
+    depression_score: float = Field(..., ge=0, le=34, description="0-34")
+    anxiety_score: float = Field(..., ge=0, le=24, description="0-24")
+    stress_score: float = Field(..., ge=0, le=39, description="0-39")
 
-
-class TabularPrediction(BaseModel):
-    """GBM baseline: class probabilities plus the three severity scores."""
-
-    class_probs: dict[str, float] = Field(
-        ..., description="Probability per class, ordered by the model's class_order."
-    )
-    predicted_class: str = Field(..., description="Highest-probability class.")
-    confidence: float = Field(..., description="Probability of the predicted class.")
-    scores: dict[str, float] = Field(
-        ...,
-        description="Depression (0-34), Anxiety (0-24) and Stress (0-39) estimates.",
-    )
-    model_backend: str = Field(..., description="Gradient-boosting backend used.")
-    disclaimer: str
-
-
-class FusionPrediction(BaseModel):
-    """Fusion network: class probabilities, scores, and the gate weights."""
-
-    class_probs: dict[str, float]
-    predicted_class: str
-    confidence: float
-    scores: dict[str, float]
-    modality_weights: dict[str, float] = Field(
-        ...,
-        description=(
-            "Per-modality attention gate weights (softmax over modality tokens, "
-            "sums to 1). This is the fusion model's own explanation of which "
-            "feature group drove the prediction."
-        ),
-    )
-    expert_votes: dict[str, Any] = Field(
-        default_factory=dict,
-        description=(
-            "Corroborating face/speech expert votes when media is supplied. "
-            "These experts are trained on unlinked datasets and are evidence "
-            "alongside the prediction, never inputs to it."
-        ),
-    )
-    disclaimer: str
+    def full_features(self) -> dict[str, float]:
+        """The 18 markers merged with the three scores, keyed by model name."""
+        return {
+            **self.features,
+            "Depression_Score": self.depression_score,
+            "Anxiety_Score": self.anxiety_score,
+            "Stress_Score": self.stress_score,
+        }
 
 
 class ReportAssessment(BaseModel):
@@ -177,7 +165,3 @@ class HealthResponse(BaseModel):
     artifacts_dir: str
     models: dict[str, ModelStatus]
     disclaimer: str
-
-
-class ErrorResponse(BaseModel):
-    detail: str

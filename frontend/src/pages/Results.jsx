@@ -24,6 +24,7 @@ export default function Results({ payload, onRestart }) {
 
   const imputed = payload.imputed_features ?? []
 
+
   return (
     <div className="relative z-10 mx-auto max-w-[820px] px-6 pb-32 sm:px-10">
       <div className="flex items-baseline justify-between border-b border-line pb-4">
@@ -57,15 +58,16 @@ export default function Results({ payload, onRestart }) {
 
       <ParameterDashboard payload={payload} />
 
+
       {imputed.length > 0 && (
         <motion.p
           {...stage(0.75)}
           className="rounded-xl border border-dashed border-line-3 bg-surface-2 px-4 py-3 font-mono text-[10.5px] leading-relaxed text-muted"
         >
-          {imputed.length} of 18 features were not provided and were filled with
+          {imputed.length} of 21 features were not provided and were filled with
           training means ({imputed.slice(0, 4).join(', ')}
-          {imputed.length > 4 ? `, +${imputed.length - 4} more` : ''}). Confidence
-          has been reduced accordingly.
+          {imputed.length > 4 ? `, +${imputed.length - 4} more` : ''}). They are
+          listed as “imputed” in the evidence sheet.
         </motion.p>
       )}
 

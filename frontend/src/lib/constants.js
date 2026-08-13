@@ -70,6 +70,8 @@ export const STATUS_PULSE = {
 }
 
 export const MODALITY_COLOR = {
+  behavioral_physiological: 'var(--color-mod-behavioral)',
+  speech: 'var(--color-mod-acoustic)',
   behavioral: 'var(--color-mod-behavioral)',
   facial: 'var(--color-mod-facial)',
   acoustic: 'var(--color-mod-acoustic)',
@@ -77,6 +79,8 @@ export const MODALITY_COLOR = {
 }
 
 export const MODALITY_EMOJI = {
+  behavioral_physiological: '🧠',
+  speech: '🎤',
   behavioral: '🧠',
   facial: '😊',
   acoustic: '🎤',
@@ -89,6 +93,10 @@ export const SEVERITY = [
   { key: 'Anxiety_Score', letter: 'A', label: 'Anxiety', max: 24, color: 'var(--color-sev-a)' },
   { key: 'Stress_Score', letter: 'S', label: 'Stress', max: 39, color: 'var(--color-sev-s)' },
 ]
+
+// Confidence fusion emits snake_case modality keys; render them readably.
+export const prettyModality = (m) =>
+  ({ behavioral_physiological: 'behavioral + physiological' })[m] ?? m
 
 export const prettyStatus = (s) => (s ?? '').replace(/_/g, ' ')
 

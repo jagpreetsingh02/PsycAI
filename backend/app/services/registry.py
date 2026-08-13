@@ -14,7 +14,7 @@ from typing import Any
 
 from ..config import ARTIFACTS_DIR, resolve_device
 from ..models.face import build_face_model
-from ..models.fusion import GroupedFusion
+from ..models.threshold import ThresholdClassifier
 from ..models.speech import SpeechCNN
 from ..utils.mappings import index_to_emotion, load_meta
 
@@ -30,11 +30,9 @@ class ModelRegistry:
 
         # tabular (GBM baseline)
         self.tabular: dict[str, Any] | None = None
-        # fusion (grouped cross-attention MTL net)
-        self.fusion_model: GroupedFusion | None = None
-        self.fusion_meta: dict[str, Any] | None = None
-        self.feature_scaler = None
-        self.target_scaler = None
+        # threshold classifier — the only thing that decides the status
+        self.threshold: ThresholdClassifier | None = None
+        self.threshold_config: dict[str, Any] | None = None
         # face / speech experts
         self.face_model = None
         self.face_meta: dict[str, Any] | None = None
@@ -54,7 +52,7 @@ class ModelRegistry:
         log.info("loading artifacts from %s on device=%s", self.artifacts_dir, self.device)
         for name, loader in (
             ("tabular", self._load_tabular),
-            ("fusion", self._load_fusion),
+            ("threshold", self._load_threshold),
             ("face", self._load_face),
             ("speech", self._load_speech),
             ("metrics", self._load_metrics),
@@ -76,34 +74,11 @@ class ModelRegistry:
             raise KeyError(f"tabular_models.pkl missing keys: {sorted(missing)}")
         self.tabular = bundle
 
-    def _load_fusion(self) -> None:
-        import joblib
-        import torch
-
-        meta = load_meta(self.artifacts_dir / "fusion_meta.json")
-        scalers = joblib.load(self.artifacts_dir / "fusion_scalers.pkl")
-
-        model = GroupedFusion(
-            groups=meta["groups"],
-            d_model=int(meta["d_model"]),
-            heads=int(meta["heads"]),
-            n_classes=len(meta["class_order"]),
-            n_reg=len(meta["reg_targets"]),
-        )
-        state = torch.load(
-            self.artifacts_dir / "fusion_mtl.pth",
-            map_location=self.device,
-            weights_only=True,
-        )
-        # strict=True: a shape or name mismatch means the reconstruction drifted
-        # from the training script and must fail loudly.
-        model.load_state_dict(state, strict=True)
-        model.to(self.device).eval()
-
-        self.fusion_model = model
-        self.fusion_meta = meta
-        self.feature_scaler = scalers["feature_scaler"]
-        self.target_scaler = scalers["target_scaler"]
+    def _load_threshold(self) -> None:
+        path = self.artifacts_dir / "threshold_classifier.json"
+        self.threshold = ThresholdClassifier(path)
+        with open(path, "r", encoding="utf-8") as fh:
+            self.threshold_config = json.load(fh)
 
     def _load_face(self) -> None:
         import torch
@@ -147,7 +122,7 @@ class ModelRegistry:
             ("tabular", "tabular_metrics.json"),
             ("face", "face_meta.json"),
             ("speech", "speech_meta.json"),
-            ("fusion", "fusion_meta.json"),
+            ("threshold", "threshold_classifier.json"),
         ):
             path = self.artifacts_dir / filename
             if path.exists():
@@ -165,13 +140,10 @@ class ModelRegistry:
                 "features": list(self.tabular["features"]) if self.tabular else None,
                 "class_order": list(self.tabular["class_order"]) if self.tabular else None,
             },
-            "fusion": {
-                "loaded": self.fusion_model is not None,
-                "detail": self.errors.get("fusion"),
-                "features": list(self.fusion_meta["features"]) if self.fusion_meta else None,
-                "class_order": (
-                    list(self.fusion_meta["class_order"]) if self.fusion_meta else None
-                ),
+            "threshold": {
+                "loaded": self.threshold is not None,
+                "detail": self.errors.get("threshold"),
+                "class_order": list(self.threshold.class_order) if self.threshold else None,
             },
             "face": {
                 "loaded": self.face_model is not None,

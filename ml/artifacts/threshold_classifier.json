@@ -1,0 +1,21 @@
+{
+  "method": "weighted_threshold",
+  "weights": {
+    "Depression_Score": 1.0,
+    "Anxiety_Score": 0.75,
+    "Stress_Score": 0.75
+  },
+  "thresholds": [37.5, 50.0, 67.5],
+  "composite_formula": "Depression_Score + 0.75*Anxiety_Score + 0.75*Stress_Score",
+  "class_order": ["Healthy", "Mild_Stress", "Moderate_Stress", "Severe_Stress"],
+  "score_ranges": {
+    "Depression_Score": [0, 34],
+    "Anxiety_Score": [0, 24],
+    "Stress_Score": [0, 39]
+  },
+  "composite_max": 81.25,
+  "softness": 0.05,
+  "provenance": "Recovered exactly from the 4000-row training table by linear-programming search over separating weights (ml/investigate_signal.py). Reproduces the published Mental_Health_Status label on 3999/4000 rows; the single mismatch sits exactly on a cut and is a tie, not an error.",
+  "supersedes": "Earlier config used the unweighted sum with cuts [30,50,70]. That was 44.6% accurate against the labels and over-stated severity on 55.4% of rows, always toward the more severe class.",
+  "note": "Weighted DASS-style composite. This is the generator's own labelling rule, not an approximation of it, so a learned classifier cannot beat it."
+}

@@ -19,3 +19,11 @@ frontend/dist/
 # NOTE: artifacts/ is intentionally NOT ignored.
 # Trained weights are small and are the source of truth for the backend —
 # both ml/artifacts/ and backend/artifacts/ must stay versioned.
+
+# training/tooling scratch
+ml/catboost_info/
+**/.DS_Store
+*.egg-info/
+
+# detached run log
+.psycai-run.log
