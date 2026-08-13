@@ -4,7 +4,7 @@
 fastapi==0.139.0
 uvicorn==0.51.0
 pydantic==2.13.4
-python-multipart==0.0.32        # multipart uploads for the face/speech routes
+python-multipart==0.0.32        # multipart uploads for the media routes
 python-dotenv==1.2.2
 
 # --- model runtime -----------------------------------------------------
@@ -17,7 +17,15 @@ lightgbm==4.7.0                 # tabular_models.pkl was trained with backend="l
                                 # macOS also needs the OpenMP runtime: brew install libomp
 pillow==12.3.0                  # image decoding for /predict/face
 
-# --- needed by the endpoints still stubbed -----------------------------
-# librosa                       # /predict/speech audio decoding
-# shap                          # /explain/shap
-groq==1.5.0                     # /report narrative
+# --- multimodal extraction ---------------------------------------------
+mediapipe==1.0.0                # Face Landmarker (Tasks API) — 478 landmarks,
+                                # 52 blendshapes, 4x4 head-pose matrix.
+                                # NOTE: 1.0 removed the legacy mp.solutions API.
+                                # Needs vendor/face_landmarker.task — see README.
+opencv-python==5.0.0.93         # image decode, Grad-CAM overlay
+librosa==1.0.0                  # MFCC / pyin pitch / onset speech-rate
+soundfile==0.14.0               # wav I/O behind librosa
+shap==0.52.0                    # /explain/shap + /assess feature attributions
+
+# --- narrative ---------------------------------------------------------
+groq==1.5.0                     # /report

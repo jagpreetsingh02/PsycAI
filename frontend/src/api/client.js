@@ -1,0 +1,65 @@
+// Thin wrapper over the PsycAI backend.
+//
+// Several endpoints are still stubs returning 501. `ApiError` carries the
+// status so callers can tell "not built yet" (501) apart from "model failed to
+// load" (503) and render the right empty state instead of an error.
+
+const BASE = import.meta.env.VITE_API_BASE ?? '/api'
+
+export class ApiError extends Error {
+  constructor(status, detail) {
+    super(typeof detail === 'string' ? detail : JSON.stringify(detail))
+    this.status = status
+    this.detail = detail
+    this.notImplemented = status === 501
+    this.unavailable = status === 503
+  }
+}
+
+async function request(path, options = {}) {
+  let res
+  try {
+    res = await fetch(`${BASE}${path}`, options)
+  } catch (cause) {
+    throw new ApiError(0, `Cannot reach the API at ${BASE}. Is the backend running?`)
+  }
+
+  const text = await res.text()
+  let body
+  try {
+    body = text ? JSON.parse(text) : null
+  } catch {
+    body = text
+  }
+
+  if (!res.ok) {
+    throw new ApiError(res.status, body?.detail ?? body ?? res.statusText)
+  }
+  return body
+}
+
+const postJson = (path, payload) =>
+  request(path, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  })
+
+export const getHealth = () => request('/health')
+
+export const predictTabular = (features) => postJson('/predict/tabular', { features })
+
+export const predictFusion = (features) => postJson('/predict/fusion', { features })
+
+export const generateReport = (assessment, evidence) =>
+  postJson('/report', { assessment, evidence })
+
+// Stubbed on the backend today — these resolve to an ApiError with
+// notImplemented = true, which the Evidence panel renders as a pending state.
+export const explainShap = (features) => postJson('/explain/shap', { features })
+
+export const explainGradcam = (file) => {
+  const form = new FormData()
+  form.append('file', file)
+  return request('/explain/gradcam', { method: 'POST', body: form })
+}

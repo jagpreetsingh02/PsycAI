@@ -19,7 +19,7 @@ from .config import (
     CORS_ORIGINS,
     DISCLAIMER,
 )
-from .routers import explain, health, metrics, predict, report
+from .routers import assess, explain, extract, health, metrics, predict, report
 from .services.registry import registry
 
 logging.basicConfig(
@@ -55,6 +55,8 @@ app.add_middleware(
 
 app.include_router(health.router)
 app.include_router(predict.router)
+app.include_router(extract.router)
+app.include_router(assess.router)
 app.include_router(explain.router)
 app.include_router(report.router)
 app.include_router(metrics.router)

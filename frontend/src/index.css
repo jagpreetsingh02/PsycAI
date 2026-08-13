@@ -1,0 +1,160 @@
+@import 'tailwindcss';
+
+/* ---------------------------------------------------------------------------
+   Design tokens lifted from PsycAI Hero.html so the app and the hero are one
+   system. Editorial serif display, mono for every number, restrained clinical
+   colour — deliberately not the neon Tailwind defaults.
+   --------------------------------------------------------------------------- */
+@theme {
+  --color-canvas: #f7f8fb;
+  --color-surface: #ffffff;
+  --color-surface-2: #fbfcfe;
+  --color-ink: #171a22;
+  --color-muted: #5b6273;
+  --color-faint: #a8aebd;
+  --color-line: #e4e7ef;
+  --color-line-2: #edf0f6;
+  --color-line-3: #d9deea;
+
+  --color-navy: #33366e;
+  --color-navy-dark: #262a5a;
+  --color-amber: #d98a3d;
+
+  /* Status ramp — the hero's own tones, not emerald/red. */
+  --color-status-healthy: #2f7d64;
+  --color-status-mild: #b7862b;
+  --color-status-moderate: #c46a3b;
+  --color-status-severe: #b0453e;
+
+  /* Severity gauges */
+  --color-sev-d: #33366e;
+  --color-sev-a: #2f7d64;
+  --color-sev-s: #d98a3d;
+
+  /* Modality bar */
+  --color-mod-behavioral: #33366e;
+  --color-mod-facial: #7c5cbf;
+  --color-mod-acoustic: #d98a3d;
+  --color-mod-physiological: #2f7d64;
+
+  --font-display: 'Newsreader', Georgia, serif;
+  --font-sans: 'IBM Plex Sans', system-ui, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background: var(--color-canvas);
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  font-family: var(--font-sans);
+  color: var(--color-ink);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Hero keyframes, carried over verbatim. */
+@keyframes psyc-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes psyc-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes psyc-travel {
+  0% {
+    transform: translateX(0) translateY(-50%);
+    opacity: 0;
+  }
+  12% {
+    opacity: 1;
+  }
+  78% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateX(var(--psyc-run, 120px)) translateY(-50%);
+    opacity: 0;
+  }
+}
+@keyframes psyc-ring {
+  0% {
+    transform: scale(0.82);
+    opacity: 0.55;
+  }
+  70% {
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1.28);
+    opacity: 0;
+  }
+}
+@keyframes psyc-breathe {
+  0%,
+  100% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.psyc-fade-up {
+  animation: psyc-fade-up 0.8s ease-out both;
+}
+.psyc-fade {
+  animation: psyc-fade 0.8s ease-out both;
+}
+.psyc-breathe {
+  animation: psyc-breathe 2.8s ease-in-out infinite;
+}
+.psyc-ring {
+  animation: psyc-ring 3.4s ease-out infinite;
+}
+.psyc-travel {
+  animation: psyc-travel 3.4s linear infinite;
+}
+
+/* The hero's motion contract: honour the OS setting everywhere. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+.psyc-card {
+  border-radius: 22px;
+  border: 1px solid var(--color-line);
+  background: rgba(255, 255, 255, 0.86);
+  backdrop-filter: blur(14px);
+  box-shadow:
+    0 40px 80px -60px rgba(23, 26, 34, 0.55),
+    0 2px 6px -4px rgba(23, 26, 34, 0.18);
+}
+
+.psyc-eyebrow {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--color-faint);
+}

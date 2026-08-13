@@ -10,7 +10,7 @@ from fastapi import APIRouter, File, HTTPException, UploadFile
 
 from ..config import DISCLAIMER
 from ..schemas import FeatureRequest, FusionPrediction, TabularPrediction
-from ..services.inference import predict_fusion, predict_tabular
+from ..services.inference import predict_face, predict_fusion, predict_speech, predict_tabular
 from ..services.preprocessing import MissingFeatures
 from ..services.registry import registry
 
@@ -65,29 +65,31 @@ def fusion(payload: FeatureRequest) -> FusionPrediction:
     return FusionPrediction(**result, disclaimer=DISCLAIMER)
 
 
-@router.post("/face", status_code=501)
-async def face(file: UploadFile = File(...)) -> None:
-    """Not implemented yet — image -> emotion + facial stress + confidence."""
-    raise HTTPException(
-        status_code=501,
-        detail=(
-            "Not implemented yet. /predict/face will return emotion, mapped "
-            "facial stress level and confidence from face_effb0_best.pth. The "
-            "model and its preprocessing (preprocess_image) are already loaded "
-            "and ready to wire up."
-        ),
-    )
+@router.post("/face")
+async def face(file: UploadFile = File(...)):
+    """Image -> emotion + facial stress level + confidence."""
+    _require("face")
+    raw = await file.read()
+    if not raw:
+        raise HTTPException(422, "No image data received.")
+    try:
+        return {**predict_face(registry, raw), "disclaimer": DISCLAIMER}
+    except HTTPException:
+        raise
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(422, f"Could not read image: {type(exc).__name__}: {exc}") from exc
 
 
-@router.post("/speech", status_code=501)
-async def speech(file: UploadFile = File(...)) -> None:
-    """Not implemented yet — wav -> emotion + speech stress + confidence."""
-    raise HTTPException(
-        status_code=501,
-        detail=(
-            "Not implemented yet. /predict/speech will return emotion, mapped "
-            "speech stress level and confidence from speech_cnn_best.pth. The "
-            "model and its preprocessing (preprocess_audio) are ready; note "
-            "librosa must be installed for audio decoding."
-        ),
-    )
+@router.post("/speech")
+async def speech(file: UploadFile = File(...)):
+    """Wav -> emotion + speech stress level + confidence."""
+    _require("speech")
+    raw = await file.read()
+    if not raw:
+        raise HTTPException(422, "No audio data received.")
+    try:
+        return {**predict_speech(registry, raw), "disclaimer": DISCLAIMER}
+    except HTTPException:
+        raise
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(422, f"Could not read audio: {type(exc).__name__}: {exc}") from exc

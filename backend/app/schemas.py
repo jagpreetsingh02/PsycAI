@@ -95,6 +95,71 @@ class FusionPrediction(BaseModel):
     disclaimer: str
 
 
+class ReportAssessment(BaseModel):
+    """The prediction half of the evidence bundle sent to /report."""
+
+    mental_health_status: str
+    class_probabilities: dict[str, float] = Field(default_factory=dict)
+    severity_scores: dict[str, float] = Field(
+        default_factory=dict,
+        description="Keyed by reg_target name, e.g. Depression_Score.",
+    )
+
+
+class ReportEvidence(BaseModel):
+    """The explanatory half: gate weights, expert votes, top features."""
+
+    modality_weights: dict[str, float] = Field(default_factory=dict)
+    facial_expert: dict[str, Any] | None = None
+    speech_expert: dict[str, Any] | None = None
+    top_markers: list[str] = Field(default_factory=list)
+
+
+class ReportRequest(BaseModel):
+    model_config = ConfigDict(
+        json_schema_extra={
+            "examples": [
+                {
+                    "assessment": {
+                        "mental_health_status": "Mild_Stress",
+                        "class_probabilities": {
+                            "Healthy": 0.307,
+                            "Mild_Stress": 0.466,
+                            "Moderate_Stress": 0.226,
+                            "Severe_Stress": 0.0003,
+                        },
+                        "severity_scores": {
+                            "Depression_Score": 19.41,
+                            "Anxiety_Score": 10.58,
+                            "Stress_Score": 18.71,
+                        },
+                    },
+                    "evidence": {
+                        "modality_weights": {
+                            "behavioral": 0.375,
+                            "facial": 0.238,
+                            "acoustic": 0.159,
+                            "physiological": 0.228,
+                        },
+                        "top_markers": ["Sleep_Quality", "HRV_Index", "GSR_Level"],
+                    },
+                }
+            ]
+        }
+    )
+
+    assessment: ReportAssessment
+    evidence: ReportEvidence = Field(default_factory=ReportEvidence)
+
+
+class ReportResponse(BaseModel):
+    narrative: str
+    key_findings: list[str] = Field(default_factory=list)
+    recommendation: str = ""
+    disclaimer: str
+    model: str | None = None
+
+
 class ModelStatus(BaseModel):
     """Load state of a single artifact group, reported by /health."""
 

@@ -52,6 +52,15 @@ DISCLAIMER = (
     "Results are decision-support evidence for a qualified professional."
 )
 
+# Upper bound of each severity scale (CLAUDE.md "The three objectives"). These
+# are properties of the scoring instrument, not of any trained model, so they
+# are not in the meta sidecars. Used to render "19.1 / 34" style scores.
+SEVERITY_MAX: dict[str, float] = {
+    "Depression_Score": 34.0,
+    "Anxiety_Score": 24.0,
+    "Stress_Score": 39.0,
+}
+
 
 def resolve_device() -> str:
     """Resolve the torch device string, honouring PSYCAI_DEVICE."""

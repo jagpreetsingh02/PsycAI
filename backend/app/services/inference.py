@@ -51,6 +51,85 @@ def predict_tabular(reg: ModelRegistry, features: dict[str, float]) -> dict[str,
     }
 
 
+def predict_face(reg: ModelRegistry, image_bytes: bytes) -> dict[str, Any]:
+    """Face expert — emotion, mapped stress level, confidence, full softmax."""
+    import torch
+
+    from ..utils.mappings import emotion_to_stress
+    from .preprocessing import preprocess_image
+
+    meta, model, labels = reg.face_meta, reg.face_model, reg.face_labels
+    assert meta is not None and model is not None and labels is not None
+
+    x = preprocess_image(image_bytes, meta).to(reg.device)
+    with torch.no_grad():
+        probs = torch.softmax(model(x), dim=1)[0].cpu().numpy()
+
+    idx = int(probs.argmax())
+    emotion = labels[idx]
+    return {
+        "emotion": emotion,
+        "stress_level": emotion_to_stress(meta, emotion),
+        "confidence": round(float(probs[idx]), 6),
+        "probs": {l: round(float(p), 6) for l, p in zip(labels, probs)},
+    }
+
+
+def predict_speech(reg: ModelRegistry, wav_bytes: bytes) -> dict[str, Any]:
+    """Speech expert — emotion, mapped stress level, confidence, full softmax."""
+    import torch
+
+    from ..utils.mappings import emotion_to_stress
+    from .preprocessing import preprocess_audio
+
+    meta, model, labels = reg.speech_meta, reg.speech_model, reg.speech_labels
+    assert meta is not None and model is not None and labels is not None
+
+    x = preprocess_audio(wav_bytes, meta).to(reg.device)
+    with torch.no_grad():
+        probs = torch.softmax(model(x), dim=1)[0].cpu().numpy()
+
+    idx = int(probs.argmax())
+    emotion = labels[idx]
+    return {
+        "emotion": emotion,
+        "stress_level": emotion_to_stress(meta, emotion),
+        "confidence": round(float(probs[idx]), 6),
+        "probs": {l: round(float(p), 6) for l, p in zip(labels, probs)},
+    }
+
+
+def shap_contributions(
+    reg: ModelRegistry, features: dict[str, float], predicted_class: str | None = None
+) -> list[dict[str, Any]]:
+    """Per-feature SHAP contributions from the GBM, for the predicted class."""
+    import shap
+
+    bundle = reg.tabular
+    assert bundle is not None
+
+    names = bundle["features"]
+    class_order = bundle["class_order"]
+    row = vectorize_features(features, names)
+    scaled = bundle["scaler"].transform(row)
+
+    values = np.asarray(shap.TreeExplainer(bundle["classifier"]).shap_values(scaled))
+    # LightGBM multiclass gives (n, n_features, n_classes); older/binary layouts
+    # can differ, so collapse defensively rather than assuming one shape.
+    if values.ndim == 3:
+        col = class_order.index(predicted_class) if predicted_class in class_order else None
+        values = values[0, :, col] if col is not None else np.abs(values[0]).mean(axis=1)
+    else:
+        values = values[0]
+
+    out = [
+        {"feature": n, "value": round(float(v), 6), "input": round(float(features[n]), 4)}
+        for n, v in zip(names, values)
+    ]
+    out.sort(key=lambda d: abs(d["value"]), reverse=True)
+    return out
+
+
 def predict_fusion(reg: ModelRegistry, features: dict[str, float]) -> dict[str, Any]:
     """Fusion net — class probabilities, severity scores, and gate weights."""
     import torch

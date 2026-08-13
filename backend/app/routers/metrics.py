@@ -1,24 +1,19 @@
-"""`GET /metrics` — serve the metrics JSONs for a model-card page.
-
-Stubbed (501) for now. The registry already reads every metrics/meta JSON into
-`registry.metrics` at startup, so this becomes a passthrough.
-"""
+"""`GET /metrics` — the metrics + meta JSONs, for a model-card page."""
 
 from __future__ import annotations
 
+from typing import Any
+
 from fastapi import APIRouter, HTTPException
+
+from ..services.registry import registry
 
 router = APIRouter(tags=["system"])
 
 
-@router.get("/metrics", status_code=501)
-def metrics() -> None:
-    """Not implemented yet — serve the metrics JSONs for the model card."""
-    raise HTTPException(
-        status_code=501,
-        detail=(
-            "Not implemented yet. /metrics will serve the metrics and meta "
-            "JSONs already collected in registry.metrics "
-            "(tabular, face, speech, fusion)."
-        ),
-    )
+@router.get("/metrics")
+def metrics() -> dict[str, Any]:
+    """Serve every metrics/meta JSON collected at startup."""
+    if not registry.metrics:
+        raise HTTPException(503, "No metrics files were loaded from artifacts/.")
+    return registry.metrics
